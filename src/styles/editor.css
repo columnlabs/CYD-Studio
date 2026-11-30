@@ -1,0 +1,68 @@
+/* The 240x320 LVGL canvas, its node elements and the resize overlay. */
+
+#col { display: grid; gap: 10px; min-width: 0; }
+
+#wrap {
+  overflow: auto;
+  padding: 24px;
+  background: var(--chk);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 300px;
+}
+
+#holder { position: relative; margin: 0 auto; }
+
+#scr {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 240px;
+  height: 320px;
+  transform-origin: 0 0;
+  touch-action: none;
+  font-family: Helvetica, Arial, sans-serif;
+  outline: 1px solid var(--mute);
+}
+
+.n {
+  position: absolute;
+  box-sizing: border-box;
+  line-height: 1.15;
+  cursor: move;
+  user-select: none;
+  -webkit-user-select: none;
+  word-wrap: break-word;
+}
+
+.n.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+#cl {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-family: Montserrat, Helvetica, Arial, sans-serif;
+}
+
+#ov { position: absolute; inset: 0; pointer-events: none; }
+
+.sb {
+  position: absolute;
+  outline: calc(1px / var(--z, 1)) dashed var(--acc);
+}
+
+.sb i {
+  pointer-events: auto;
+  position: absolute;
+  width: var(--hz);
+  height: var(--hz);
+  background: var(--acc);
+  border: 1px solid #fff;
+  transform: translate(-50%, -50%);
+}

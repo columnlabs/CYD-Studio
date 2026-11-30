@@ -1,0 +1,38 @@
+/* Property inspector, code tabs, JSON/app editors and deploy console. */
+
+#insp label {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 5px;
+}
+
+#insp input[type="text"],
+#insp input[type="number"],
+#insp select { width: 100%; min-width: 0; }
+
+pre, textarea {
+  width: 100%;
+  height: 300px;
+  margin: 0;
+  font: 11.5px/1.5 ui-monospace, Menlo, Consolas, monospace;
+  background: var(--code);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+  overflow: auto;
+  white-space: pre;
+  display: block;
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.tabs .on { border-color: var(--acc); color: var(--acc); }

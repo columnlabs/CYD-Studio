@@ -1,0 +1,12 @@
+{
+  "name": "cyd-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Visual UI designer for Cheap Yellow Display boards, generating LVGL MicroPython projects.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "test": "node scripts/build.mjs && node scripts/check.mjs"
+  }
+}

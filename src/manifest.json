@@ -1,0 +1,30 @@
+{
+  "styles": [
+    "src/styles/base.css",
+    "src/styles/layout.css",
+    "src/styles/editor.css",
+    "src/styles/panels.css"
+  ],
+  "scripts": [
+    "src/js/utils.js",
+    "src/js/templates.js",
+    "src/js/state.js",
+    "src/js/images.js",
+    "src/js/codegen/assets.js",
+    "src/js/codegen/python-generator.js",
+    "src/js/codegen/zip.js",
+    "src/js/editor/canvas.js",
+    "src/js/editor/inspector.js",
+    "src/js/editor/screens.js",
+    "src/js/editor/skeuomorphism.js",
+    "src/js/editor/playback.js",
+    "src/js/editor/interaction.js",
+    "src/js/editor/shortcuts.js",
+    "src/js/editor/toolbar.js",
+    "src/js/board.js",
+    "src/js/app-code.js",
+    "src/js/serial.js",
+    "src/js/tabs.js",
+    "src/js/main.js"
+  ]
+}

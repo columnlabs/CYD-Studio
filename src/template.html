@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CYD Studio</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat&display=swap">
+<style>
+<!-- INLINE_CSS -->
+</style>
+</head>
+<body>
+<header>
+  <h1>CYD Studio</h1>
+  <button id="undo">Undo</button>
+  <button id="redo">Redo</button>
+  <button id="dup">Duplicate</button>
+  <button id="del">Delete</button>
+  <button id="up">Raise</button>
+  <button id="dn">Lower</button>
+  <button id="play" class="pri">Play</button>
+  <span id="st" class="hint"></span>
+  <label>Snap <select id="grid"><option>1</option><option selected>4</option><option>8</option></select></label>
+  <label>Zoom <select id="zoom"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option></select></label>
+</header>
+
+<main>
+  <!-- Left: element palette, presets, skeuomorphic effects, layers -->
+  <aside>
+    <h2>Add</h2>
+    <div class="row">
+      <button data-add="box">Box</button>
+      <button data-add="label">Label</button>
+      <button data-add="button">Button</button>
+      <button data-add="image">Image</button>
+    </div>
+
+    <h2>Presets</h2>
+    <div class="row" id="pre"></div>
+
+    <h2>Skeuomorphism</h2>
+    <div class="row">
+      <button id="gl">Gloss</button>
+      <button id="bv">Bevel</button>
+      <button id="ins">Inset</button>
+      <button id="et">Etch text</button>
+      <button id="dpm">Depth -</button>
+      <button id="dpp">Depth +</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <select id="tx">
+        <option>linen</option><option>noise</option><option>brushed</option><option>pinstripe</option>
+      </select>
+      <input type="color" id="tb" value="#7a8696" style="width:44px">
+      <button id="ta">Apply texture</button>
+    </div>
+
+    <h2>Layers</h2>
+    <div id="layers"></div>
+  </aside>
+
+  <!-- Centre: screen list, live canvas and generated code / project panels -->
+  <div id="col">
+    <div id="pages" class="pane row" style="align-items:center"></div>
+    <div id="wrap">
+      <div id="holder">
+        <div id="scr">
+          <div id="cl"></div>
+          <div id="ov"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="tabs">
+        <button id="t1" class="on">Generated</button>
+        <select id="fsel" title="Generated file"></select>
+        <button id="t3">app.py</button>
+        <button id="t4">main.py</button>
+        <button id="t5">lv_config.py</button>
+        <button id="t7">assets.py</button>
+        <button id="t2">Project</button>
+        <button id="t6">Console</button>
+        <button id="cp">Copy</button>
+        <button id="zp">Download .zip</button>
+        <button id="dp" class="pri">Deploy to board</button>
+      </div>
+
+      <pre id="code"></pre>
+
+      <div id="pj" hidden>
+        <textarea id="pjt" spellcheck="false"></textarea>
+        <button id="ap" style="margin-top:6px">Load JSON</button>
+      </div>
+
+      <div id="appw" hidden>
+        <textarea id="app" spellcheck="false"></textarea>
+        <button id="stub" style="margin-top:6px">Add handler stubs</button>
+      </div>
+
+      <pre id="mainpy" hidden></pre>
+      <pre id="asp" hidden></pre>
+
+      <div id="cfg" hidden>
+        <div id="cfgc" class="row"></div>
+        <pre id="cfgp" style="height:230px;margin-top:8px"></pre>
+      </div>
+
+      <div id="con" hidden>
+        <div class="row">
+          <button id="cn" class="pri">Connect</button>
+          <button id="rs">Reset</button>
+          <button id="ir">Interrupt</button>
+          <input type="text" id="cin" placeholder="REPL input, Enter to send" style="flex:1;min-width:120px">
+        </div>
+        <pre id="cout" style="height:250px;margin-top:8px"></pre>
+      </div>
+
+      <p class="hint">Drag to move, drag handles to resize, arrow keys nudge (Shift for 8px), Delete removes, Ctrl+Z / Ctrl+Y undo and redo, Ctrl+D duplicates. Click empty space to edit the screen background.</p>
+    </div>
+  </div>
+
+  <!-- Right: property inspector for the selected element or screen -->
+  <aside>
+    <h2>Properties</h2>
+    <div id="insp"></div>
+  </aside>
+</main>
+<script>
+<!-- INLINE_JS -->
+</script>
+</body>
+</html>

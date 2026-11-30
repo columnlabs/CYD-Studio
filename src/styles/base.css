@@ -1,0 +1,105 @@
+/* Design tokens, colour schemes and global element defaults. */
+
+:root {
+  --bg: #eef0f3;
+  --panel: #fff;
+  --ink: #1b1f24;
+  --mute: #5b6572;
+  --line: #d5d9df;
+  --acc: #1c6fd1;
+  --code: #f7f8fa;
+  --chk: #dfe3e8;
+
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101317;
+    --panel: #1b1f25;
+    --ink: #e6e9ee;
+    --mute: #98a2b0;
+    --line: #313843;
+    --acc: #5aa2f0;
+    --code: #12151a;
+    --chk: #262c34;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #101317;
+  --panel: #1b1f25;
+  --ink: #e6e9ee;
+  --mute: #98a2b0;
+  --line: #313843;
+  --acc: #5aa2f0;
+  --code: #12151a;
+  --chk: #262c34;
+}
+
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+h1 { font-size: 15px; margin: 0 10px 0 0; }
+
+h2 {
+  font-size: 12px;
+  margin: 10px 0 6px;
+  color: var(--mute);
+  font-weight: 600;
+}
+
+h2:first-child { margin-top: 0; }
+
+button, select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 4px 9px;
+  cursor: pointer;
+}
+
+button:hover { border-color: var(--acc); }
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+}
+
+.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+
+input[type="text"], input[type="number"], textarea {
+  font: inherit;
+  color: var(--ink);
+  background: var(--code);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 3px 6px;
+}
+
+input[type="color"] {
+  width: 100%;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: none;
+}
+
+[hidden] { display: none !important; }
+
+.hint { color: var(--mute); font-size: 11.5px; margin: 6px 0 0; }
