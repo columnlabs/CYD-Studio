@@ -8,6 +8,7 @@
   Skeuomorph.init();
   Playback.init();
   Toolbar.init();
+  Navigation.init();
   Interaction.init();
   Shortcuts.init();
   Serial.init();

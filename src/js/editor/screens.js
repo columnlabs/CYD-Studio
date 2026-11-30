@@ -27,7 +27,8 @@ const Screens = (() => {
     });
 
     const add = document.createElement('button');
-    add.textContent = '+ Screen';
+    add.title = 'Add a screen';
+    add.append(Utils.icon('plus'), document.createTextNode('Screen'));
     add.onclick = () => {
       State.flush();
       S.pages.push({
@@ -55,7 +56,8 @@ const Screens = (() => {
 
     if (S.pages.length > 1) {
       const remove = document.createElement('button');
-      remove.textContent = 'Delete screen';
+      remove.title = 'Delete the current screen';
+      remove.append(Utils.icon('trash'), document.createTextNode('Delete'));
       remove.onclick = () => {
         S.pages.splice(S.cur, 1);
         goTo(0, 1);

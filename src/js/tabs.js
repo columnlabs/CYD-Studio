@@ -3,6 +3,15 @@ const Tabs = (() => {
   const PANELS = { 1: 'code', 2: 'pj', 3: 'appw', 4: 'mainpy', 5: 'cfg', 6: 'con', 7: 'asp' };
   let current = 1;
 
+  const setButtonLabel = (button, message) => {
+    const label = button.querySelector('span') || button;
+    const previous = label.dataset.label || label.textContent;
+    label.dataset.label = previous;
+    label.textContent = message;
+    clearTimeout(button._labelTimer);
+    button._labelTimer = setTimeout(() => { label.textContent = previous; }, 1500);
+  };
+
   const select = (number) => {
     current = number;
     for (const key in PANELS) {
@@ -29,23 +38,24 @@ const Tabs = (() => {
     for (const key in PANELS) Utils.$('#t' + key).onclick = () => select(+key);
 
     Utils.$('#ap').onclick = () => {
+      const button = Utils.$('#ap');
       try {
         State.load(Utils.$('#pjt').value);
         State.commit();
+        setButtonLabel(button, 'Loaded');
       } catch {
-        Utils.$('#ap').textContent = 'Invalid JSON';
+        setButtonLabel(button, 'Invalid JSON');
       }
-      setTimeout(() => { Utils.$('#ap').textContent = 'Load JSON'; }, 1500);
     };
 
     Utils.$('#cp').onclick = async (event) => {
+      const button = event.currentTarget;
       try {
         await navigator.clipboard.writeText(currentText());
-        event.target.textContent = 'Copied';
+        setButtonLabel(button, 'Copied');
       } catch {
-        event.target.textContent = 'Select and copy manually';
+        setButtonLabel(button, 'Select manually');
       }
-      setTimeout(() => { event.target.textContent = 'Copy'; }, 1500);
     };
 
     Utils.$('#zp').onclick = async () => {

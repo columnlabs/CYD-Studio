@@ -26,9 +26,9 @@ src/
   manifest.json          Ordered list of source files used by the bundler
   styles/
     base.css             Design tokens, dark mode, global element styles
-    layout.css           Header, three-column workspace, shared panes
+    layout.css           Top bar, activity rail, workspace and status bar
     editor.css           Canvas, node elements, resize handles
-    panels.css           Inspector, tabs, code editors, console
+    panels.css           Grouped inspector, output dock, code editors, console
   js/
     utils.js             DOM/colour/format helpers
     templates.js         Static Python files (fx.py, media.py, ui.py, main.py)
@@ -47,6 +47,7 @@ src/
       interaction.js     Pointer move/resize handling
       shortcuts.js       Keyboard shortcuts
       toolbar.js         Palette, presets and history buttons
+      navigation.js      Activity rail, sidebar stages and output dock focus
     board.js             lv_config.py settings and editor
     app-code.js          User's app.py and handler stubs
     serial.js            Web Serial REPL connection and deploy
@@ -75,6 +76,23 @@ IIFE with an explicit returned API. Cross-module calls happen at runtime (for ex
 `State.select()` calls `Canvas.render()`), so modules can reference each other without a
 dependency-injection framework. `src/js/main.js` initialises them in a safe order.
 
+## Interface
+
+The shell follows the pattern of a conventional design/IDE tool:
+
+- **Top bar** — grouped history/selection actions and the primary Play/Deploy commands.
+- **Activity rail** — Insert → Style → Layers stages switch the left panel; the code icon
+  focuses the Output dock.
+- **Canvas centre** — screen tabs, snap/zoom controls and the scrollable 240×320 artboard.
+- **Properties right** — fields are grouped into collapsible sections so only the relevant
+  settings are in view.
+- **Output dock** — resizable file tabs, JSON/app editors and the device console stay docked
+  below the workspace.
+- **Status bar** — screen size, transient messages and the target platform.
+
+All controls use inline SVG icons with text labels or tooltips; there are no external icon
+assets or runtime dependencies.
+
 ## Generated MicroPython project
 
 Deploying or downloading `.zip` produces:
@@ -95,6 +113,8 @@ LVGL style/position code and event wiring, while application logic lives in `app
 
 ## Controls
 
+- The left activity rail walks through the usual design flow: **Insert → Style → Layers**.
+  The code icon focuses the resizable **Output** dock; **Properties** stays visible on the right.
 - Drag an element to move it; drag the eight handles to resize. Arrow keys nudge by 1px
   (Shift: 8px), Delete removes, `Ctrl+Z` / `Ctrl+Y` undo/redo, `Ctrl+D` duplicates.
 - Click empty canvas space to edit the screen background. Use **Play** to preview events,

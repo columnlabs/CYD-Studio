@@ -21,6 +21,7 @@
     "src/js/editor/interaction.js",
     "src/js/editor/shortcuts.js",
     "src/js/editor/toolbar.js",
+    "src/js/editor/navigation.js",
     "src/js/board.js",
     "src/js/app-code.js",
     "src/js/serial.js",

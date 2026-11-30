@@ -1,5 +1,7 @@
 /** Live canvas rendering: node elements, selection handles, layers list. */
 const Canvas = (() => {
+  const LAYER_ICONS = { box: 'box', label: 'type', button: 'pointer', image: 'image' };
+
   const elementOf = (node) => node && Utils.$(`#cl [data-id="${node.id}"]`);
 
   const nodeElement = (node) => {
@@ -99,7 +101,12 @@ const Canvas = (() => {
       const id = entry === 'scr' ? 'scr' : entry.id;
       const button = document.createElement('button');
       button.className = 'ly' + (State.data.sel === id ? ' on' : '');
-      button.textContent = entry === 'scr' ? 'Screen' : entry.name + ' (' + entry.t + ')';
+      const label = entry === 'scr' ? 'Screen' : entry.name + ' (' + entry.t + ')';
+      button.append(
+        Utils.icon(entry === 'scr' ? 'screen' : (LAYER_ICONS[entry.t] || 'box')),
+        document.createTextNode(label)
+      );
+      button.title = label;
       button.onclick = () => State.select(id);
       layers.appendChild(button);
     });

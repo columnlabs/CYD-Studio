@@ -118,9 +118,19 @@ const Playback = (() => {
     State.data.pd = null;
   };
 
+  const setPlayButton = (playing) => {
+    const button = Utils.$('#play');
+    const label = button.querySelector('span');
+    if (label) label.textContent = playing ? 'Stop' : 'Play';
+    const use = button.querySelector('use');
+    if (use) use.setAttribute('href', playing ? '#i-stop' : '#i-play');
+    button.classList.toggle('running', playing);
+    button.setAttribute('aria-label', playing ? 'Stop preview' : 'Play preview');
+  };
+
   const toggle = () => {
     State.data.play = !State.data.play;
-    Utils.$('#play').textContent = State.data.play ? 'Stop' : 'Play';
+    setPlayButton(State.data.play);
     State.data.pd = null;
     Canvas.render();
     if (State.data.play) {
@@ -138,7 +148,10 @@ const Playback = (() => {
     Utils.st(State.data.play ? 'play mode' : '');
   };
 
-  const init = () => { Utils.$('#play').onclick = toggle; };
+  const init = () => {
+    setPlayButton(State.data.play);
+    Utils.$('#play').onclick = toggle;
+  };
 
   return { init, effect, trigger, toggle, pointerDown, pointerMove, pointerUp, pointToScreen };
 })();

@@ -1,5 +1,12 @@
 /** Header and palette buttons: create elements, presets and history controls. */
 const Toolbar = (() => {
+  const PRESET_ICONS = {
+    'Step button': 'pointer',
+    'Lock slider': 'sliders',
+    'Nav bar': 'layers',
+    'Status bar': 'screen'
+  };
+
   const init = () => {
     document.querySelectorAll('[data-add]').forEach((button) => {
       button.onclick = () => State.add(State.mk(button.dataset.add, 20, 20));
@@ -7,7 +14,11 @@ const Toolbar = (() => {
 
     for (const [name, build] of Object.entries(State.PRESETS)) {
       const button = document.createElement('button');
-      button.textContent = name;
+      button.className = 'chip';
+      button.append(
+        Utils.icon(PRESET_ICONS[name] || 'sparkle'),
+        Object.assign(document.createElement('span'), { textContent: name })
+      );
       button.onclick = () => {
         const nodes = build();
         State.data.S.nodes.push(...nodes);

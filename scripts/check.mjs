@@ -11,9 +11,11 @@ if (html.includes('<!-- INLINE_CSS -->') || html.includes('<!-- INLINE_JS -->'))
   problems.push('unresolved inline marker');
 }
 if (!html.startsWith('<!DOCTYPE html>')) problems.push('missing document type');
-for (const id of ['scr', 'cl', 'ov', 'insp', 'code', 'layers', 'pages', 'dp']) {
+for (const id of ['scr', 'cl', 'ov', 'insp', 'code', 'layers', 'pages', 'dp', 'output', 'play']) {
   if (!html.includes(`id="${id}"`)) problems.push(`missing element #${id}`);
 }
+if (!html.includes('data-panel-body=')) problems.push('missing activity-rail panels');
+if (html.includes('Guide.init')) problems.push('stale guide bootstrap');
 
 const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 if (!script) problems.push('missing inlined script');

@@ -10,122 +10,205 @@
 </style>
 </head>
 <body>
-<header>
-  <h1>CYD Studio</h1>
-  <button id="undo">Undo</button>
-  <button id="redo">Redo</button>
-  <button id="dup">Duplicate</button>
-  <button id="del">Delete</button>
-  <button id="up">Raise</button>
-  <button id="dn">Lower</button>
-  <button id="play" class="pri">Play</button>
-  <span id="st" class="hint"></span>
-  <label>Snap <select id="grid"><option>1</option><option selected>4</option><option>8</option></select></label>
-  <label>Zoom <select id="zoom"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option></select></label>
+
+<!-- Inline icon set: no external icon library or network request. -->
+<svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-app" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><rect x="7" y="7" width="10" height="10" rx="2"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 7 5 5-5 5"/><path d="M20 12H10a6 6 0 0 0 0 12"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-deploy" viewBox="0 0 24 24"><path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M5 15v4h14v-4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m0 0 4-4m-4 4-4-4"/><path d="M5 19h14"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></symbol>
+  <symbol id="i-type" viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6"/></symbol>
+  <symbol id="i-pointer" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8 12h8"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="m12 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7 10h6M10 7v6"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M10 5h4"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="8" cy="8" r="1.5"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 2-2 2 2 0 0 1 2-2h1a2 2 0 0 0 2-2 9 9 0 0 0-9-12z"/><circle cx="8" cy="10" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="16" cy="10" r="1"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 5 13h6l-1 9 9-12h-6z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="ico brand-mark"><use href="#i-app"/></svg>
+    <h1>CYD Studio</h1>
+    <span class="brand-sub">LVGL UI designer</span>
+  </div>
+  <span class="divider"></span>
+  <div class="toolgroup" role="group" aria-label="History">
+    <button id="undo" class="icon-btn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ico"><use href="#i-undo"/></svg></button>
+    <button id="redo" class="icon-btn" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="ico"><use href="#i-redo"/></svg></button>
+  </div>
+  <div class="toolgroup" role="group" aria-label="Selection">
+    <button id="dup" class="icon-btn" title="Duplicate (Ctrl+D)" aria-label="Duplicate"><svg class="ico"><use href="#i-copy"/></svg></button>
+    <button id="del" class="icon-btn danger" title="Delete (Delete)" aria-label="Delete"><svg class="ico"><use href="#i-trash"/></svg></button>
+    <button id="up" class="icon-btn" title="Raise layer" aria-label="Raise"><svg class="ico"><use href="#i-up"/></svg></button>
+    <button id="dn" class="icon-btn" title="Lower layer" aria-label="Lower"><svg class="ico"><use href="#i-down"/></svg></button>
+  </div>
+  <div class="spacer"></div>
+  <div class="toolgroup" role="group" aria-label="Run">
+    <button id="play" class="btn primary"><svg class="ico"><use href="#i-play"/></svg><span>Play</span></button>
+    <button id="dp" class="btn primary"><svg class="ico"><use href="#i-deploy"/></svg><span>Deploy</span></button>
+  </div>
 </header>
 
-<main>
-  <!-- Left: element palette, presets, skeuomorphic effects, layers -->
-  <aside>
-    <h2>Add</h2>
-    <div class="row">
-      <button data-add="box">Box</button>
-      <button data-add="label">Label</button>
-      <button data-add="button">Button</button>
-      <button data-add="image">Image</button>
-    </div>
+<div class="app-body">
+  <!-- Activity rail: the four stages of a project, like a conventional design tool. -->
+  <nav class="activity-bar" aria-label="Workspace panels">
+    <button class="activity on" data-panel="insert" title="Insert elements" aria-label="Insert elements"><svg class="ico"><use href="#i-plus"/></svg><span class="step-no">1</span></button>
+    <button class="activity" data-panel="style" title="Style elements" aria-label="Style elements"><svg class="ico"><use href="#i-sparkle"/></svg><span class="step-no">2</span></button>
+    <button class="activity" data-panel="layers" title="Layers" aria-label="Layers"><svg class="ico"><use href="#i-layers"/></svg><span class="step-no">3</span></button>
+    <button class="activity" data-panel="output" title="Generated output" aria-label="Generated output"><svg class="ico"><use href="#i-code"/></svg><span class="step-no">4</span></button>
+  </nav>
 
-    <h2>Presets</h2>
-    <div class="row" id="pre"></div>
-
-    <h2>Skeuomorphism</h2>
-    <div class="row">
-      <button id="gl">Gloss</button>
-      <button id="bv">Bevel</button>
-      <button id="ins">Inset</button>
-      <button id="et">Etch text</button>
-      <button id="dpm">Depth -</button>
-      <button id="dpp">Depth +</button>
-    </div>
-    <div class="row" style="margin-top:6px">
-      <select id="tx">
-        <option>linen</option><option>noise</option><option>brushed</option><option>pinstripe</option>
-      </select>
-      <input type="color" id="tb" value="#7a8696" style="width:44px">
-      <button id="ta">Apply texture</button>
-    </div>
-
-    <h2>Layers</h2>
-    <div id="layers"></div>
-  </aside>
-
-  <!-- Centre: screen list, live canvas and generated code / project panels -->
-  <div id="col">
-    <div id="pages" class="pane row" style="align-items:center"></div>
-    <div id="wrap">
-      <div id="holder">
-        <div id="scr">
-          <div id="cl"></div>
-          <div id="ov"></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="pane">
-      <div class="tabs">
-        <button id="t1" class="on">Generated</button>
-        <select id="fsel" title="Generated file"></select>
-        <button id="t3">app.py</button>
-        <button id="t4">main.py</button>
-        <button id="t5">lv_config.py</button>
-        <button id="t7">assets.py</button>
-        <button id="t2">Project</button>
-        <button id="t6">Console</button>
-        <button id="cp">Copy</button>
-        <button id="zp">Download .zip</button>
-        <button id="dp" class="pri">Deploy to board</button>
-      </div>
-
-      <pre id="code"></pre>
-
-      <div id="pj" hidden>
-        <textarea id="pjt" spellcheck="false"></textarea>
-        <button id="ap" style="margin-top:6px">Load JSON</button>
-      </div>
-
-      <div id="appw" hidden>
-        <textarea id="app" spellcheck="false"></textarea>
-        <button id="stub" style="margin-top:6px">Add handler stubs</button>
-      </div>
-
-      <pre id="mainpy" hidden></pre>
-      <pre id="asp" hidden></pre>
-
-      <div id="cfg" hidden>
-        <div id="cfgc" class="row"></div>
-        <pre id="cfgp" style="height:230px;margin-top:8px"></pre>
-      </div>
-
-      <div id="con" hidden>
+  <main>
+    <!-- Left dock: only one stage is shown at a time. -->
+    <aside class="sidebar">
+      <section data-panel-body="insert">
+        <h2><svg class="ico"><use href="#i-plus"/></svg> Insert</h2>
         <div class="row">
-          <button id="cn" class="pri">Connect</button>
-          <button id="rs">Reset</button>
-          <button id="ir">Interrupt</button>
-          <input type="text" id="cin" placeholder="REPL input, Enter to send" style="flex:1;min-width:120px">
+          <button data-add="box" class="chip" title="Add a rectangle"><svg class="ico"><use href="#i-box"/></svg>Box</button>
+          <button data-add="label" class="chip" title="Add a text label"><svg class="ico"><use href="#i-type"/></svg>Label</button>
+          <button data-add="button" class="chip" title="Add a button"><svg class="ico"><use href="#i-pointer"/></svg>Button</button>
+          <button data-add="image" class="chip" title="Add an image (choose the file in Properties)"><svg class="ico"><use href="#i-image"/></svg>Image</button>
         </div>
-        <pre id="cout" style="height:250px;margin-top:8px"></pre>
-      </div>
 
-      <p class="hint">Drag to move, drag handles to resize, arrow keys nudge (Shift for 8px), Delete removes, Ctrl+Z / Ctrl+Y undo and redo, Ctrl+D duplicates. Click empty space to edit the screen background.</p>
+        <h3>Presets</h3>
+        <div class="row" id="pre"></div>
+      </section>
+
+      <section data-panel-body="style" hidden>
+        <h2><svg class="ico"><use href="#i-sparkle"/></svg> Style</h2>
+        <p class="hint">Select an element, then apply an effect.</p>
+        <div class="row">
+          <button id="gl" title="Toggle glossy gradient">Gloss</button>
+          <button id="bv" title="Add a highlight edge">Bevel</button>
+          <button id="ins" title="Make the element look recessed">Inset</button>
+          <button id="et" title="Add a shadow behind label text">Etch text</button>
+          <button id="dpm" title="Reduce depth">Depth -</button>
+          <button id="dpp" title="Increase depth">Depth +</button>
+        </div>
+        <h3>Texture</h3>
+        <div class="row">
+          <select id="tx" title="Texture pattern">
+            <option>linen</option><option>noise</option><option>brushed</option><option>pinstripe</option>
+          </select>
+          <input type="color" id="tb" value="#7a8696" style="width:44px" title="Texture base colour">
+          <button id="ta" title="Apply texture to the screen or selected element">Apply</button>
+        </div>
+      </section>
+
+      <section data-panel-body="layers" hidden>
+        <h2><svg class="ico"><use href="#i-layers"/></svg> Layers</h2>
+        <p class="hint">Top layer first. Use Raise / Lower in the toolbar.</p>
+        <div id="layers"></div>
+      </section>
+    </aside>
+
+    <!-- Centre: screen tabs and the live artboard. -->
+    <section id="col">
+      <div class="canvas-toolbar pane">
+        <div id="pages" class="row"></div>
+        <div class="canvas-tools">
+          <label title="Align dragged elements to a grid"><svg class="ico"><use href="#i-grid"/></svg><select id="grid"><option>1</option><option selected>4</option><option>8</option></select></label>
+          <label title="Scale the 240×320 preview"><svg class="ico"><use href="#i-zoom"/></svg><select id="zoom"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option></select></label>
+        </div>
+      </div>
+      <div id="wrap">
+        <div id="holder">
+          <div id="scr">
+            <div id="cl"></div>
+            <div id="ov"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right dock: properties for whatever is selected. -->
+    <aside class="inspector">
+      <h2><svg class="ico"><use href="#i-sliders"/></svg> Properties <span id="sel-name" class="sel-name"></span></h2>
+      <p class="hint">Click empty canvas to edit the screen itself.</p>
+      <div id="insp"></div>
+    </aside>
+  </main>
+</div>
+
+<!-- Bottom dock: generated files, project data and board tools. -->
+<section class="output-dock" id="output">
+  <div class="dock-head">
+    <span class="dock-title"><svg class="ico"><use href="#i-code"/></svg> Output</span>
+    <div class="tabs">
+      <button id="t1" class="on" title="Python code for the current screen"><svg class="ico"><use href="#i-code"/></svg>Screen code</button>
+      <select id="fsel" title="Generated file"></select>
+      <button id="t3" title="Your event handlers"><svg class="ico"><use href="#i-bolt"/></svg>app.py</button>
+      <button id="t4" title="LVGL entry point">main.py</button>
+      <button id="t5" title="Display and touch setup">lv_config.py</button>
+      <button id="t7" title="Image data">assets.py</button>
+      <button id="t2" title="Edit the whole project as JSON">Project</button>
+      <button id="t6" title="Serial console"><svg class="ico"><use href="#i-terminal"/></svg>Console</button>
+    </div>
+    <div class="dock-actions">
+      <button id="cp" title="Copy the current tab"><svg class="ico"><use href="#i-clipboard"/></svg><span>Copy</span></button>
+      <button id="zp" title="Download the full project"><svg class="ico"><use href="#i-download"/></svg>ZIP</button>
     </div>
   </div>
+  <div class="dock-body">
+    <pre id="code"></pre>
 
-  <!-- Right: property inspector for the selected element or screen -->
-  <aside>
-    <h2>Properties</h2>
-    <div id="insp"></div>
-  </aside>
-</main>
+    <div id="pj" hidden>
+      <textarea id="pjt" spellcheck="false"></textarea>
+      <button id="ap" style="margin-top:6px">Load JSON</button>
+    </div>
+
+    <div id="appw" hidden>
+      <textarea id="app" spellcheck="false"></textarea>
+      <button id="stub" style="margin-top:6px">Add handler stubs</button>
+    </div>
+
+    <pre id="mainpy" hidden></pre>
+    <pre id="asp" hidden></pre>
+
+    <div id="cfg" hidden>
+      <div id="cfgc" class="row"></div>
+      <pre id="cfgp" style="height:180px;margin-top:8px"></pre>
+    </div>
+
+    <div id="con" hidden>
+      <div class="row">
+        <button id="cn" class="pri">Connect</button>
+        <button id="rs">Reset</button>
+        <button id="ir">Interrupt</button>
+        <input type="text" id="cin" placeholder="REPL input, Enter to send" style="flex:1;min-width:120px">
+      </div>
+      <pre id="cout" style="height:180px;margin-top:8px"></pre>
+    </div>
+  </div>
+</section>
+
+<footer class="statusbar">
+  <svg class="ico"><use href="#i-screen"/></svg>
+  <span>240 × 320</span>
+  <span class="divider"></span>
+  <span id="st"></span>
+  <span class="spacer"></span>
+  <span>LVGL · MicroPython</span>
+</footer>
+
 <script>
 <!-- INLINE_JS -->
 </script>

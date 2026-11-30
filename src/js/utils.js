@@ -2,6 +2,17 @@
 const Utils = (() => {
   const $ = (selector) => document.querySelector(selector);
 
+  /** Build an <svg><use> icon from the inline sprite in template.html. */
+  const icon = (name, className = 'ico') => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', className);
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#i-' + name);
+    svg.appendChild(use);
+    return svg;
+  };
+
   /** Turn a user-facing name into a valid Python identifier. */
   const pid = (s) => s.replace(/\W+/g, '_');
   const hx = (colour) => '0x' + colour.slice(1).toUpperCase();
@@ -36,11 +47,16 @@ const Utils = (() => {
 
   const flash = (message) => {
     const button = $('#cp');
-    button.textContent = message;
-    setTimeout(() => { button.textContent = 'Copy'; }, 1800);
+    if (!button) return;
+    const label = button.querySelector('span') || button;
+    const previous = label.dataset.label || label.textContent;
+    label.dataset.label = previous;
+    label.textContent = message;
+    clearTimeout(button._flashTimer);
+    button._flashTimer = setTimeout(() => { label.textContent = previous; }, 1800);
   };
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  return { $, pid, hx, fnt, dk, mixc, rgba, st, flash, sleep };
+  return { $, icon, pid, hx, fnt, dk, mixc, rgba, st, flash, sleep };
 })();

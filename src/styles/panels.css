@@ -1,4 +1,49 @@
-/* Property inspector, code tabs, JSON/app editors and deploy console. */
+/* Property inspector, grouped fields, output dock and code editors. */
+
+#insp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.insp-group {
+  min-width: 0;
+  background: var(--panel-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.insp-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 11.5px;
+}
+
+.insp-group > summary::-webkit-details-marker { display: none; }
+
+.insp-group > summary::before {
+  content: "▸";
+  color: var(--mute);
+  transition: transform .12s ease;
+}
+
+.insp-group[open] > summary::before { transform: rotate(90deg); }
+
+.insp-group > summary .ico { color: var(--acc); }
+
+.insp-group .group-body {
+  padding: 8px;
+  border-top: 1px solid var(--line-soft);
+  min-width: 0;
+}
 
 #insp label {
   display: grid;
@@ -6,15 +51,26 @@
   gap: 6px;
   align-items: center;
   margin-bottom: 5px;
+  min-width: 0;
 }
+
+/* The inspector file input has a UA minimum width; let it shrink to its column. */
+#insp label > * { min-width: 0; }
 
 #insp input[type="text"],
 #insp input[type="number"],
+#insp input[type="file"],
 #insp select { width: 100%; min-width: 0; }
+
+#insp input[type="checkbox"] { width: auto; justify-self: start; }
+
+#insp input[type="file"] { font-size: 10px; }
 
 pre, textarea {
   width: 100%;
-  height: 300px;
+  min-width: 0;
+  height: 100%;
+  min-height: 180px;
   margin: 0;
   font: 11.5px/1.5 ui-monospace, Menlo, Consolas, monospace;
   background: var(--code);
@@ -25,14 +81,106 @@ pre, textarea {
   overflow: auto;
   white-space: pre;
   display: block;
+  resize: none;
 }
+
+textarea { white-space: pre-wrap; }
+
+.output-dock {
+  display: flex;
+  flex-direction: column;
+  height: 300px;
+  min-height: 220px;
+  margin: 0 12px 12px 70px;
+  min-width: 0;
+  overflow: hidden;
+  resize: vertical;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  transition: border-color .12s ease, box-shadow .12s ease;
+}
+
+.output-dock.focus {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px var(--acc-soft), var(--shadow);
+}
+
+.dock-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.dock-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mute);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+.dock-title .ico { color: var(--acc); }
 
 .tabs {
   display: flex;
-  gap: 6px;
-  margin-bottom: 8px;
   align-items: center;
+  gap: 5px;
   flex-wrap: wrap;
+  min-width: 0;
+  margin: 0;
 }
 
-.tabs .on { border-color: var(--acc); color: var(--acc); }
+.tabs button { padding: 4px 8px; }
+
+.tabs .on {
+  border-color: var(--acc);
+  color: var(--acc);
+  background: var(--acc-soft);
+}
+
+.dock-actions {
+  display: flex;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.dock-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+}
+
+.dock-body > * { min-width: 0; }
+
+#pj, #appw, #cfg, #con {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#cfgc label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+@media (max-width: 960px) {
+  .output-dock { margin-left: 12px; }
+}
+
+@media (max-width: 640px) {
+  .output-dock { margin: 0 8px 8px; }
+  .dock-actions { margin-left: 0; }
+}
