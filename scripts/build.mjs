@@ -44,9 +44,11 @@ async function build() {
     throw new Error('Template is missing an inline marker');
   }
 
+  // Use replacer functions: inline payloads are full of `$` sequences, which
+  // String.replace would otherwise interpret as replacement patterns.
   const html = template
-    .replace('<!-- INLINE_CSS -->', css)
-    .replace('<!-- INLINE_JS -->', js);
+    .replace('<!-- INLINE_CSS -->', () => css)
+    .replace('<!-- INLINE_JS -->', () => js);
 
   await mkdir(dirname(OUTPUT), { recursive: true });
   await writeFile(OUTPUT, html);

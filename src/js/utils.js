@@ -13,8 +13,13 @@ const Utils = (() => {
     return svg;
   };
 
+  /** Escape text for safe interpolation into innerHTML. */
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+
   /** Turn a user-facing name into a valid Python identifier. */
-  const pid = (s) => s.replace(/\W+/g, '_');
+  const pid = (s) => String(s ?? '').replace(/\W+/g, '_');
   const hx = (colour) => '0x' + colour.slice(1).toUpperCase();
 
   // LVGL fonts only exist in even steps between 8 and 48.
@@ -45,6 +50,17 @@ const Utils = (() => {
 
   const st = (message) => { $('#st').textContent = message; };
 
+  /** Reflect that the project was just persisted to localStorage. */
+  const markSaved = () => {
+    const item = $('#save-state');
+    if (!item) return;
+    const label = item.querySelector('span') || item;
+    label.textContent = 'Saved';
+    item.classList.remove('just-saved');
+    void item.offsetWidth;
+    item.classList.add('just-saved');
+  };
+
   const flash = (message) => {
     const button = $('#cp');
     if (!button) return;
@@ -58,5 +74,5 @@ const Utils = (() => {
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  return { $, icon, pid, hx, fnt, dk, mixc, rgba, st, flash, sleep };
+  return { $, icon, esc, pid, hx, fnt, dk, mixc, rgba, st, markSaved, flash, sleep };
 })();

@@ -269,6 +269,7 @@ FIRST = "%FIRST%"
 
 _H = [None]   # your app module (handler functions)
 _cur = {"name": None, "ids": None, "scr": None}
+_history = []
 
 # friendly name -> lv.SCREEN_LOAD_ANIM member
 _NATIVE = {
@@ -296,6 +297,12 @@ def display(name, transition="none", ms=300, ease="out"):
     if name not in NAMES:
         raise ValueError("unknown screen: " + name)
     old_ids, old_scr = _cur["ids"], _cur["scr"]
+    if _cur.get("ctl") and hasattr(_cur["ctl"], "on_unload"):
+        try:
+            _cur["ctl"].on_unload()
+        except Exception as e:
+            import sys
+            sys.print_exception(e)
     geo = fx.snapshot(old_ids) if transition == "morph" and old_ids else None
     fx.cancel_all()
     mod = __import__("scr_" + name)
@@ -304,6 +311,15 @@ def display(name, transition="none", ms=300, ease="out"):
     scr.set_style_pad_all(0, 0)
     ids = mod.build(scr)
     mod.wire(ids, _H[0])
+    try:
+        import ib_wire
+        ctl = ib_wire.bind(name, ids, scr)
+    except ImportError:
+        ctl = None
+    except Exception as e:
+        import sys
+        sys.print_exception(e)
+        ctl = None
     native = _native(transition)
     if native is not None:
         lv.screen_load_anim(scr, native, ms, 0, True)   # old screen is deleted afterwards
@@ -317,11 +333,53 @@ def display(name, transition="none", ms=300, ease="out"):
             fx.go(fx.zoom(ids, 0.8, ms, ease))
         elif transition == "zoom-out":
             fx.go(fx.zoom(ids, 1.2, ms, ease))
-    _cur.update(name=name, ids=ids, scr=scr)
+    _cur.update(name=name, ids=ids, scr=scr, ctl=ctl)
+    if ctl and hasattr(ctl, "on_load"):
+        try:
+            ctl.on_load()
+        except Exception as e:
+            import sys
+            sys.print_exception(e)
+    notify(name, "load", ids)
     fx.mem()
 
 
 show = display   # older name
+
+
+def goto(name, transition="none", ms=300, ease="out"):
+    """Navigate to screen name (supports slide_left, slide_right, slide_up, slide_down, fade, none)."""
+    t = str(transition or "none").replace("_", "-")
+    if t.startswith("slide-") and not t.startswith("slide-in-"):
+        t = "slide-in-" + t[6:]
+    _history.append(_cur.get("name"))
+    display(name, t, ms, ease)
+
+
+def back(transition="slide_right", ms=300):
+    """Navigate back to the previous screen in history."""
+    if _history:
+        prev = _history.pop()
+        if prev and prev in NAMES:
+            t = str(transition or "none").replace("_", "-")
+            if t.startswith("slide-") and not t.startswith("slide-in-"):
+                t = "slide-in-" + t[6:]
+            display(prev, t, ms)
+
+
+def notify(screen, event, ids=None):
+    """Call lifecycle/handler hooks on the app module: on_<screen>_<event>(ids), then on_screen_<event>(screen, ids)."""
+    ids = ids or _cur.get("ids")
+    H = _H[0]
+    if not H:
+        return
+    for fn_name in ("on_%s_%s" % (screen, event), "on_screen_%s" % event):
+        fn = getattr(H, fn_name.replace("-", "_"), None)
+        if fn:
+            try:
+                fn(ids) if fn_name.startswith("on_" + screen.replace("-", "_")) else fn(screen, ids)
+            except Exception as e:
+                print("handler error", fn_name, e)
 
 
 def start(handlers=None):
@@ -349,5 +407,346 @@ async def main():
         await asyncio.sleep(1)
 
 asyncio.run(main())
+`,
+
+  IB: `"""Interface Builder runtime for CYD Studio (generated — do not hand-edit).
+
+Provides:
+  outlet(), @action, Controller, WidgetProxy, store, hw
+"""
+import asyncio, json, sys
+import lvgl as lv
+import fx
+
+
+class _Outlet:
+    """Descriptor marker for controller outlets (equivalent to IBOutlet)."""
+    def __init__(self, kind=None):
+        self.kind = kind
+        self.name = None
+
+    def __set_name__(self, owner, name):
+        self.name = name
+
+
+def outlet(kind=None):
+    """Declare an outlet attribute on a Controller subclass."""
+    return _Outlet(kind)
+
+
+def action(fn):
+    """Decorator marking a Controller method as an IB action."""
+    fn._ib_action = True
+    return fn
+
+
+def _parse_color(c):
+    if isinstance(c, int):
+        return lv.color_hex(c)
+    s = str(c or "#ffffff").lstrip("#")
+    return lv.color_hex(int(s, 16) if s else 0xFFFFFF)
+
+
+class WidgetProxy:
+    """Pythonic property wrapper around an LVGL widget object."""
+    def __init__(self, obj, kind="obj"):
+        self._o = obj
+        self._k = kind
+
+    @property
+    def raw(self):
+        return self._o
+
+    @property
+    def text(self):
+        if hasattr(self._o, "get_text"):
+            return self._o.get_text()
+        c = self._o.get_child(0) if self._o.get_child_count() else None
+        return c.get_text() if c and hasattr(c, "get_text") else ""
+
+    @text.setter
+    def text(self, val):
+        s = str(val)
+        if hasattr(self._o, "set_text"):
+            self._o.set_text(s)
+        elif self._o.get_child_count():
+            c = self._o.get_child(0)
+            if c and hasattr(c, "set_text"):
+                c.set_text(s)
+
+    @property
+    def hidden(self):
+        return self._o.has_flag(lv.obj.FLAG.HIDDEN)
+
+    @hidden.setter
+    def hidden(self, v):
+        if v:
+            self._o.add_flag(lv.obj.FLAG.HIDDEN)
+        else:
+            self._o.remove_flag(lv.obj.FLAG.HIDDEN)
+
+    @property
+    def enabled(self):
+        return not self._o.has_state(lv.STATE.DISABLED)
+
+    @enabled.setter
+    def enabled(self, v):
+        if v:
+            self._o.remove_state(lv.STATE.DISABLED)
+        else:
+            self._o.add_state(lv.STATE.DISABLED)
+
+    @property
+    def value(self):
+        if hasattr(self._o, "get_value"):
+            return self._o.get_value()
+        if hasattr(self._o, "get_selected"):
+            return self._o.get_selected()
+        return self._o.has_state(lv.STATE.CHECKED)
+
+    @value.setter
+    def value(self, v):
+        if self._k in ("switch", "checkbox"):
+            if v:
+                self._o.add_state(lv.STATE.CHECKED)
+            else:
+                self._o.remove_state(lv.STATE.CHECKED)
+        elif hasattr(self._o, "set_selected"):
+            self._o.set_selected(int(v))
+        elif hasattr(self._o, "set_value"):
+            try:
+                self._o.set_value(int(v), True)
+            except TypeError:
+                self._o.set_value(int(v))
+
+    @property
+    def checked(self):
+        return self._o.has_state(lv.STATE.CHECKED)
+
+    @checked.setter
+    def checked(self, v):
+        if v:
+            self._o.add_state(lv.STATE.CHECKED)
+        else:
+            self._o.remove_state(lv.STATE.CHECKED)
+
+    @property
+    def options(self):
+        return self._o.get_options() if hasattr(self._o, "get_options") else ""
+
+    @options.setter
+    def options(self, opts):
+        val = "\\n".join(opts) if isinstance(opts, (list, tuple)) else str(opts)
+        if hasattr(self._o, "set_options"):
+            if self._k == "roller":
+                self._o.set_options(val, lv.roller.MODE.NORMAL)
+            else:
+                self._o.set_options(val)
+
+    @property
+    def selected(self):
+        return self._o.get_selected() if hasattr(self._o, "get_selected") else 0
+
+    @selected.setter
+    def selected(self, idx):
+        if hasattr(self._o, "set_selected"):
+            self._o.set_selected(int(idx))
+
+    @property
+    def color(self):
+        return self._o.get_style_bg_color(0)
+
+    @color.setter
+    def color(self, c):
+        col = _parse_color(c)
+        if self._k == "label":
+            self._o.set_style_text_color(col, 0)
+        elif self._k in ("slider", "bar", "arc"):
+            self._o.set_style_bg_color(col, lv.PART.INDICATOR)
+        else:
+            self._o.set_style_bg_color(col, 0)
+
+    @property
+    def x(self):
+        return self._o.get_x()
+
+    @x.setter
+    def x(self, v):
+        self._o.set_x(int(v))
+
+    @property
+    def y(self):
+        return self._o.get_y()
+
+    @y.setter
+    def y(self, v):
+        self._o.set_y(int(v))
+
+    @property
+    def w(self):
+        return self._o.get_width()
+
+    @w.setter
+    def w(self, v):
+        self._o.set_width(int(v))
+
+    @property
+    def h(self):
+        return self._o.get_height()
+
+    @h.setter
+    def h(self, v):
+        self._o.set_height(int(v))
+
+    @property
+    def opacity(self):
+        return self._o.get_style_opa(0)
+
+    @opacity.setter
+    def opacity(self, v):
+        self._o.set_style_opa(max(0, min(255, int(v))), 0)
+
+    def animate(self, x=None, y=None, w=None, h=None, opacity=None, ms=300, easing="ease_out"):
+        """Animate geometry or opacity smoothly over ms milliseconds."""
+        e = str(easing or "out").replace("ease_", "")
+        if x is not None:
+            fx.go(fx.tween(lambda v: self._o.set_x(int(v)), self._o.get_x(), x, ms, e))
+        if y is not None:
+            fx.go(fx.tween(lambda v: self._o.set_y(int(v)), self._o.get_y(), y, ms, e))
+        if w is not None:
+            fx.go(fx.tween(lambda v: self._o.set_width(int(v)), self._o.get_width(), w, ms, e))
+        if h is not None:
+            fx.go(fx.tween(lambda v: self._o.set_height(int(v)), self._o.get_height(), h, ms, e))
+        if opacity is not None:
+            fx.go(fx.tween(lambda v: self._o.set_style_opa(int(v), 0), self._o.get_style_opa(0), opacity, ms, e))
+
+
+class Controller:
+    """Base class for screen controllers (ctl_<screen>.py)."""
+    def __init__(self, ids=None, scr=None):
+        self.ids = ids or {}
+        self.scr = scr
+
+    def on_load(self):
+        """Called automatically after the screen is built and wired."""
+        pass
+
+    def on_unload(self):
+        """Called automatically before navigating away from the screen."""
+        pass
+
+    def will_transition(self, destination):
+        """Called before an IB transition to destination; return False to cancel."""
+        return True
+
+    def every(self, ms, fn):
+        """Run fn() every ms milliseconds; cancelled automatically on screen unload."""
+        async def _loop():
+            while True:
+                await asyncio.sleep_ms(ms)
+                try:
+                    fn()
+                except Exception as e:
+                    sys.print_exception(e)
+        return fx.go(_loop())
+
+    def after(self, ms, fn):
+        """Run fn() once after ms milliseconds; cancelled if screen unloads."""
+        async def _once():
+            await asyncio.sleep_ms(ms)
+            try:
+                fn()
+            except Exception as e:
+                sys.print_exception(e)
+        return fx.go(_once())
+
+
+class _Store:
+    """Simple persisted key/value store backed by /cyd_store.json."""
+    _PATH = "cyd_store.json"
+    _cache = None
+
+    def _load(self):
+        if self._cache is None:
+            try:
+                with open(self._PATH, "r") as f:
+                    self._cache = json.load(f)
+            except Exception:
+                self._cache = {}
+        return self._cache
+
+    def get(self, key, default=None):
+        return self._load().get(key, default)
+
+    def set(self, key, value):
+        d = self._load()
+        d[key] = value
+        try:
+            with open(self._PATH, "w") as f:
+                json.dump(d, f)
+        except Exception as e:
+            print("store.set failed:", e)
+        return value
+
+
+store = _Store()
+
+
+class _HW:
+    """Hardware helpers for CYD boards (ESP32)."""
+    def backlight(self, pct):
+        try:
+            import lv_config
+            lv_config.display.set_backlight(max(0, min(100, int(pct))))
+        except Exception as e:
+            print("hw.backlight:", e)
+
+    def gpio(self, pin, val=None):
+        import machine
+        if val is None:
+            return machine.Pin(pin, machine.Pin.IN).value()
+        p = machine.Pin(pin, machine.Pin.OUT)
+        p.value(1 if val else 0)
+
+    def rgb(self, r, g, b):
+        # CYD on-board RGB LED is active-low on pins 4, 16, 17
+        for pin, v in ((4, r), (16, g), (17, b)):
+            self.gpio(pin, 0 if v else 1)
+
+    def ldr(self):
+        import machine
+        return machine.ADC(machine.Pin(34)).read()
+
+    def buzzer(self, freq=2000, ms=120, pin=26):
+        import machine, time
+        pwm = machine.PWM(machine.Pin(pin), freq=freq, duty=512)
+        time.sleep_ms(ms)
+        pwm.deinit()
+
+    def wifi(self, ssid, password="", timeout_s=10):
+        import network, time
+        wlan = network.WLAN(network.STA_IF)
+        wlan.active(True)
+        if not wlan.isconnected():
+            wlan.connect(ssid, password)
+            t0 = time.ticks_ms()
+            while not wlan.isconnected() and time.ticks_diff(time.ticks_ms(), t0) < timeout_s * 1000:
+                time.sleep_ms(200)
+        return wlan.isconnected()
+
+    def ntp(self):
+        import ntptime
+        ntptime.settime()
+
+    def http_get(self, url):
+        import urequests
+        r = urequests.get(url)
+        try:
+            return r.text
+        finally:
+            r.close()
+
+
+hw = _HW()
 `
 };

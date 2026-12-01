@@ -1,0 +1,182 @@
+/* Home screen: project management before entering the editor. */
+.home-screen {
+  min-height: 100dvh;
+  padding: 40px 20px 56px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.home-shell {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+}
+
+.home-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 0 0 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.home-brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.home-brand .brand-mark {
+  width: 28px;
+  height: 28px;
+  color: var(--acc);
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.home-brand h1 {
+  font-size: 24px;
+  line-height: 1.1;
+  margin: 0 0 6px;
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+
+.home-brand p {
+  margin: 0;
+  color: var(--mute);
+  max-width: 58ch;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.home-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.home-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.home-section-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.home-section-head .hint { margin: 0; font-size: 12px; }
+.home-section-head code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; }
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.project-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  transition: border-color 120ms ease;
+}
+
+.project-card:hover { border-color: #52525b; }
+
+.project-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.project-open:hover { background: transparent; }
+
+.project-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 140px;
+  background: #101013;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.project-preview .screen-mini {
+  border: 1px solid #3f3f46;
+  position: relative;
+  overflow: hidden;
+  background: #1a2433;
+}
+
+.project-body { padding: 12px 14px; }
+
+.project-name {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.project-meta {
+  font-size: 11px;
+  color: var(--mute);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-actions {
+  display: flex;
+  gap: 6px;
+  padding: 0 14px 14px;
+  margin-top: auto;
+}
+
+.project-actions button {
+  flex: 1 1 auto;
+  font-size: 11px;
+  min-height: 28px;
+  padding: 0 8px;
+}
+
+.home-empty {
+  padding: 48px 20px;
+  text-align: center;
+  color: var(--mute);
+  background: var(--panel);
+  border: 1px dashed var(--line);
+  font-size: 13px;
+}
+
+#editor[hidden] { display: none !important; }
+
+@media (max-width: 720px) {
+  .home-screen { padding: 24px 14px 40px; }
+  .home-hero { flex-direction: column; align-items: stretch; }
+  .home-actions { justify-content: stretch; }
+  .home-actions .btn { flex: 1 1 auto; }
+  .home-section-head { flex-direction: column; align-items: flex-start; }
+}

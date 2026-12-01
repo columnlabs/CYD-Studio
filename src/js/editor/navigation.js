@@ -1,33 +1,30 @@
-/** Activity rail: switch sidebar stages and focus the output dock. */
+/** Sidebar tabs: switch between Widgets, Presets and Layers panels. */
 const Navigation = (() => {
-  let lastPanel = 'insert';
+  const PANEL_MAP = { insert: 'widgets', style: 'widgets', widgets: 'widgets', presets: 'presets', layers: 'layers' };
+  let lastPanel = 'widgets';
 
-  const activities = () => document.querySelectorAll('.activity');
+  const tabs = () => document.querySelectorAll('.sidebar-tab, .activity');
 
   const activate = (name, scrollToOutput = false) => {
-    activities().forEach((button) => {
-      const on = button.dataset.panel === name;
-      button.classList.toggle('on', on);
-      button.setAttribute('aria-pressed', String(on));
-    });
-
-    const dock = Utils.$('#output');
-    dock.classList.toggle('focus', name === 'output');
-
     if (name === 'output') {
-      // The dock is always visible; keep the last sidebar stage available beside it.
-      if (scrollToOutput) dock.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      // Code lives in the Code workspace; the bottom dock is REPL-only.
+      if (typeof Workspaces !== 'undefined') Workspaces.activate('code');
       return;
     }
-
-    lastPanel = name;
+    const panel = PANEL_MAP[name] || name || 'widgets';
+    lastPanel = panel;
+    tabs().forEach((button) => {
+      const on = button.dataset.panel === panel;
+      button.classList.toggle('on', on);
+      button.setAttribute('aria-selected', String(on));
+    });
     document.querySelectorAll('[data-panel-body]').forEach((section) => {
-      section.hidden = section.dataset.panelBody !== name;
+      section.hidden = section.dataset.panelBody !== panel;
     });
   };
 
   const init = () => {
-    activities().forEach((button) => {
+    tabs().forEach((button) => {
       button.onclick = () => activate(button.dataset.panel, button.dataset.panel === 'output');
     });
     activate(lastPanel);

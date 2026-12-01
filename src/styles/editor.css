@@ -1,40 +1,155 @@
-/* The 240x320 LVGL canvas, its node elements and the resize overlay. */
+/* Center canvas: dot-grid workspace, TFT viewport, selection handles. */
+
+.canvas-stage {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 40px minmax(0, 1fr);
+  background: var(--canvas);
+}
+
+.canvas-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.canvas-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pages-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: auto;
+}
+
+.pages-bar button {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--mute);
+}
+
+.pages-bar button:hover { color: var(--ink); background: var(--panel-2); }
+.pages-bar button.pri, .pages-bar button.on {
+  color: var(--acc);
+  background: var(--acc-soft);
+  border-color: transparent;
+}
+
+.pages-bar input {
+  width: 100px;
+  min-height: 26px;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.snap-label select, .canvas-tools select {
+  min-height: 26px;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+.zoom-label {
+  color: var(--mute);
+  font-size: 11px;
+  min-width: 40px;
+  text-align: right;
+}
 
 #wrap {
   position: relative;
-  flex: 1 1 auto;
   min-width: 0;
-  min-height: 380px;
-  max-height: 560px;
+  min-height: 0;
   overflow: auto;
-  padding: 24px;
-  background-color: var(--chk);
-  background-image:
-    linear-gradient(45deg, rgba(255, 255, 255, .28) 25%, transparent 25% 75%, rgba(255, 255, 255, .28) 75%),
-    linear-gradient(45deg, rgba(255, 255, 255, .28) 25%, transparent 25% 75%, rgba(255, 255, 255, .28) 75%);
-  background-position: 0 0, 8px 8px;
-  background-size: 16px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: inset 0 1px 3px rgba(24, 32, 43, .08);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 24px 24px 32px;
+  background-color: var(--canvas);
+  background-image: radial-gradient(circle, #2a2a30 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-position: 0 0;
 }
+
+.canvas-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 0 auto 10px;
+  color: var(--mute);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  flex: 0 0 auto;
+}
+
+.canvas-meta-item { opacity: .85; }
 
 #holder {
   position: relative;
+  flex: 0 0 auto;
   margin: 0 auto;
-  filter: drop-shadow(0 6px 14px rgba(20, 28, 40, .22));
+  /* PCB/bezel frame */
+  padding: 14px;
+  background: #1a1a1e;
+  border: 1px solid #333338;
+}
+
+#holder::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid #252529;
+  pointer-events: none;
 }
 
 #scr {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 240px;
-  height: 320px;
+  position: relative;
+  width: 320px;
+  height: 240px;
   transform-origin: 0 0;
   touch-action: none;
-  font-family: Helvetica, Arial, sans-serif;
-  outline: 1px solid rgba(24, 32, 43, .45);
+  font-family: "Inter", Helvetica, Arial, sans-serif;
+  outline: 1px solid #3f3f46;
+  background: #000;
+}
+
+#cl {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-family: Montserrat, Helvetica, Arial, sans-serif;
+}
+
+#ov { position: absolute; inset: 0; pointer-events: none; }
+
+#grid-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(245, 158, 11, .18) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 158, 11, .18) 1px, transparent 1px);
 }
 
 .n {
@@ -47,7 +162,7 @@
   word-wrap: break-word;
 }
 
-.n.sel { outline: 2px solid var(--acc); outline-offset: -1px; }
+.n.sel { outline: 1px solid var(--acc); outline-offset: 0; }
 
 .n.btn {
   display: flex;
@@ -57,26 +172,35 @@
   overflow: hidden;
 }
 
-#cl {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  font-family: Montserrat, Helvetica, Arial, sans-serif;
-}
-
-#ov { position: absolute; inset: 0; pointer-events: none; }
-
 .sb {
   position: absolute;
-  outline: calc(1px / var(--z, 1)) dashed var(--acc);
+  outline: 1px dashed var(--acc);
+  pointer-events: none;
 }
 
 .sb i {
   pointer-events: auto;
   position: absolute;
-  width: var(--hz);
-  height: var(--hz);
+  width: var(--hz, 8px);
+  height: var(--hz, 8px);
   background: var(--acc);
-  border: 1px solid #fff;
+  border: 1px solid #18181b;
   transform: translate(-50%, -50%);
+  box-sizing: border-box;
 }
+
+/* Zoom preset buttons in toolbar */
+.zoom-preset {
+  min-width: 44px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  font-size: 11px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+.zoom-preset:hover { color: var(--ink); background: var(--panel-2); }
+.zoom-preset.on { color: var(--acc); background: var(--acc-soft); }

@@ -4,6 +4,14 @@ const Interaction = (() => {
     ? Math.round(value / State.data.grid) * State.data.grid
     : Math.round(value);
 
+  const updateCoords = (point) => {
+    const text = point ? `(${Math.max(0, Math.round(point.x))}, ${Math.max(0, Math.round(point.y))})` : '(X, Y)';
+    const c = Utils.$('#cursor-coords');
+    const s = Utils.$('#status-coords');
+    if (c) c.textContent = text;
+    if (s) s.textContent = text;
+  };
+
   const init = () => {
     const holder = Utils.$('#holder');
 
@@ -19,6 +27,7 @@ const Interaction = (() => {
 
       const node = State.get(handle ? State.data.sel : element.dataset.id);
       if (State.data.sel !== node.id) State.select(node.id);
+      if (node.lock) return;
 
       State.data.drag = {
         mode: handle || 'move',
@@ -30,11 +39,12 @@ const Interaction = (() => {
     };
 
     holder.onpointermove = (event) => {
-      if (State.data.play) return Playback.pointerMove(event);
+      if (State.data.play) { updateCoords(Playback.pointToScreen(event)); return Playback.pointerMove(event); }
+      const point = Playback.pointToScreen(event);
+      updateCoords(point);
       const drag = State.data.drag;
       if (!drag) return;
 
-      const point = Playback.pointToScreen(event);
       const dx = point.x - drag.point.x;
       const dy = point.y - drag.point.y;
       const { mode, original, node } = drag;
@@ -61,6 +71,8 @@ const Interaction = (() => {
       Canvas.render();
       Inspector.render();
     };
+
+    holder.onpointerleave = () => updateCoords(null);
 
     const end = (event) => {
       if (State.data.play) return Playback.pointerUp(event);

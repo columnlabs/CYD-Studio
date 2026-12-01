@@ -46,8 +46,13 @@ src/
       playback.js        Event/animation preview and slide-to-unlock gesture
       interaction.js     Pointer move/resize handling
       shortcuts.js       Keyboard shortcuts
-      toolbar.js         Palette, presets and history buttons
+      toolbar.js         Palette, presets, zoom, alignment and view controls
       navigation.js      Activity rail, sidebar stages and output dock focus
+    ui/
+      theme.js           Light/dark theme preference
+      commands.js        Shared command registry
+      command-palette.js Searchable actions palette
+      context-menu.js    Right-click quick actions
     board.js             lv_config.py settings and editor
     app-code.js          User's app.py and handler stubs
     serial.js            Web Serial REPL connection and deploy
@@ -58,6 +63,8 @@ scripts/
   check.mjs              Verifies the generated artifact
 dist/
   CYD Studio.html        Generated deployment file (do not edit by hand)
+docs/
+  FEATURE_ANALYSIS.md    UX patterns evaluated and what was implemented
 ```
 
 Note: `codegen/python-generator.js` is a JavaScript module whose *output* is Python source;
@@ -80,15 +87,19 @@ dependency-injection framework. `src/js/main.js` initialises them in a safe orde
 
 The shell follows the pattern of a conventional design/IDE tool:
 
-- **Top bar** — grouped history/selection actions and the primary Play/Deploy commands.
+- **Top bar** — grouped history/selection actions, command palette, theme toggle and the
+  primary Play/Deploy commands.
 - **Activity rail** — Insert → Style → Layers stages switch the left panel; the code icon
   focuses the Output dock.
-- **Canvas centre** — screen tabs, snap/zoom controls and the scrollable 240×320 artboard.
+- **Canvas centre** — screen tabs, stepped zoom with zoom-to-fit, parent alignment controls,
+  a toggleable pixel grid and the scrollable 240×320 artboard. Narrow viewports start fitted
+  so the whole screen is visible without horizontal scrolling.
+- **Layers** — type icons, live text filtering and right-click quick actions.
 - **Properties right** — fields are grouped into collapsible sections so only the relevant
   settings are in view.
 - **Output dock** — resizable file tabs, JSON/app editors and the device console stay docked
   below the workspace.
-- **Status bar** — screen size, transient messages and the target platform.
+- **Status bar** — screen size, transient messages, saved state and the target platform.
 
 All controls use inline SVG icons with text labels or tooltips; there are no external icon
 assets or runtime dependencies.
@@ -117,6 +128,10 @@ LVGL style/position code and event wiring, while application logic lives in `app
   The code icon focuses the resizable **Output** dock; **Properties** stays visible on the right.
 - Drag an element to move it; drag the eight handles to resize. Arrow keys nudge by 1px
   (Shift: 8px), Delete removes, `Ctrl+Z` / `Ctrl+Y` undo/redo, `Ctrl+D` duplicates.
+- `Ctrl+K` opens the command palette; type `?` to see all commands and shortcuts.
+- `Alt+A/H/D` and `Alt+W/V/S` align the selection to the screen; `Ctrl+=` / `Ctrl+-` zoom,
+  `Shift+1` zooms to fit, and `Ctrl+'` toggles the pixel grid.
+- Right-click a layer or canvas element for duplicate, arrange, alignment and delete actions.
 - Click empty canvas space to edit the screen background. Use **Play** to preview events,
   animations and slide-to-unlock behavior.
 - **Download .zip** exports the whole project; **Deploy to board** sends it over Web Serial

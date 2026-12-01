@@ -106,8 +106,8 @@ const Skeuomorph = (() => {
     const screen = State.data.sel === 'scr';
     if (!screen && (!node || node.t === 'label')) return;
 
-    const w = screen ? 240 : node.w;
-    const h = screen ? 320 : node.h;
+    const w = screen ? State.screenW() : node.w;
+    const h = screen ? State.screenH() : node.h;
     const key = 'i' + Date.now();
     Images.store[key] = texture(Utils.$('#tx').value, Utils.$('#tb').value, w, h);
     Images.save();

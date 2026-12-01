@@ -2,7 +2,7 @@
 const Playback = (() => {
   const pointToScreen = (event) => {
     const rect = Utils.$('#scr').getBoundingClientRect();
-    const scale = rect.width / 240;
+    const scale = rect.width / (State.screenW() || 320);
     return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };
   };
 
@@ -39,8 +39,8 @@ const Playback = (() => {
       const index = State.data.S.pages.findIndex((page) => page.name === node.tgt);
       if (index >= 0 && index !== State.data.S.cur) {
         Screens.goTo(index);
-        Utils.$('#play').click();
-        Utils.$('#play').click();
+        const playBtn = Utils.$('#play');
+        if (playBtn) { playBtn.click(); playBtn.click(); }
 
         const offsets = {
           'slide-in-left': 'translateX(-100%)', 'slide-in-right': 'translateX(100%)',
@@ -120,12 +120,13 @@ const Playback = (() => {
 
   const setPlayButton = (playing) => {
     const button = Utils.$('#play');
+    if (!button) return;
     const label = button.querySelector('span');
-    if (label) label.textContent = playing ? 'Stop' : 'Play';
+    if (label) label.textContent = playing ? 'Stop' : 'Preview Live';
     const use = button.querySelector('use');
     if (use) use.setAttribute('href', playing ? '#i-stop' : '#i-play');
     button.classList.toggle('running', playing);
-    button.setAttribute('aria-label', playing ? 'Stop preview' : 'Play preview');
+    button.setAttribute('aria-label', playing ? 'Stop preview' : 'Preview Live');
   };
 
   const toggle = () => {
@@ -150,7 +151,8 @@ const Playback = (() => {
 
   const init = () => {
     setPlayButton(State.data.play);
-    Utils.$('#play').onclick = toggle;
+    const button = Utils.$('#play');
+    if (button) button.onclick = toggle;
   };
 
   return { init, effect, trigger, toggle, pointerDown, pointerMove, pointerUp, pointToScreen };

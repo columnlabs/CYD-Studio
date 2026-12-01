@@ -1,6 +1,7 @@
 /** Bootstrap: initialise modules in dependency order and render the first frame. */
 (() => {
   State.init();
+  Theme.init();
   Images.init();
   Board.init();
   AppCode.init();
@@ -8,12 +9,28 @@
   Skeuomorph.init();
   Playback.init();
   Toolbar.init();
+  Canvas.init();
   Navigation.init();
+  Split.init();
   Interaction.init();
   Shortcuts.init();
   Serial.init();
   Tabs.init();
-
-  Canvas.render();
-  Inspector.render();
+  Store.init();
+  VFS.init();
+  CommandPalette.init();
+  Modal.init();
+  ContextMenu.init();
+  Projects.init();
+  CodeWorkspace.init();
+  IBAssistant.init();
+  IBConnections.init();
+  IBStoryboard.init();
+  IBRunner.init();
+  AssetManager.init();
+  Hardware.init();
+  Simulator.init();
+  ProjectPanel.init();
+  Status.init();
+  Workspaces.init();
 })();

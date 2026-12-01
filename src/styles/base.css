@@ -1,83 +1,46 @@
-/* Design tokens and global element defaults for the studio shell. */
-
+/* Dark engineering design tokens for the CYD Studio workbench. */
 :root {
-  --bg: #edf0f4;
-  --panel: #ffffff;
-  --panel-2: #f6f8fb;
-  --ink: #18202b;
-  --mute: #667185;
-  --line: #d9dee6;
-  --line-soft: #e8ebf0;
-  --acc: #2563eb;
-  --acc-dark: #1d4ebc;
-  --acc-soft: #e7efff;
-  --danger: #c9373b;
-  --code: #fbfcfe;
-  --chk: #dfe4ea;
-  --rail: #202735;
-  --rail-ink: #dbe3f0;
-  --shadow: 0 6px 20px rgba(24, 32, 43, .07);
-  --radius: 8px;
+  --bg: #121214;
+  --panel: #18181b;
+  --panel-2: #222226;
+  --panel-3: #1c1c20;
+  --ink: #f4f4f5;
+  --mute: #a1a1aa;
+  --line: #2e2e34;
+  --line-soft: #262629;
+  --acc: #f59e0b;
+  --acc-ink: #141414;
+  --acc-soft: rgba(245, 158, 11, .12);
+  --danger: #ef4444;
+  --code: #111114;
+  --canvas: #121214;
+  --radius: 0px;
 
-  box-sizing: border-box;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: dark;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0f1319;
-    --panel: #191e26;
-    --panel-2: #212833;
-    --ink: #e7ebf1;
-    --mute: #9aa5b5;
-    --line: #343d4b;
-    --line-soft: #2a323e;
-    --acc: #5b9cf6;
-    --acc-dark: #3d7fd8;
-    --acc-soft: #203550;
-    --danger: #f0666a;
-    --code: #12161c;
-    --chk: #252c36;
-    --rail: #0b0e13;
-    --rail-ink: #cfd8e6;
-    --shadow: 0 6px 20px rgba(0, 0, 0, .28);
-  }
-}
+*, *::before, *::after { box-sizing: border-box; }
 
-:root[data-theme="dark"] {
-  --bg: #0f1319;
-  --panel: #191e26;
-  --panel-2: #212833;
-  --ink: #e7ebf1;
-  --mute: #9aa5b5;
-  --line: #343d4b;
-  --line-soft: #2a323e;
-  --acc: #5b9cf6;
-  --acc-dark: #3d7fd8;
-  --acc-soft: #203550;
-  --danger: #f0666a;
-  --code: #12161c;
-  --chk: #252c36;
-  --rail: #0b0e13;
-  --rail-ink: #cfd8e6;
-  --shadow: 0 6px 20px rgba(0, 0, 0, .28);
-}
-
-html { scroll-padding-top: env(safe-area-inset-top, 0px); }
-
-* { box-sizing: border-box; }
-
-body {
+html, body {
   margin: 0;
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100%;
+  overflow: hidden;
   background: var(--bg);
   color: var(--ink);
-  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-/* One inline sprite keeps the single-file artifact free of icon network requests. */
+body {
+  font: 13px/1.4 "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+
 .icon-sprite {
   position: absolute;
   width: 0;
@@ -86,112 +49,136 @@ body {
 }
 
 .ico {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   flex: 0 0 auto;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 
-h1 { font-size: 15px; margin: 0; letter-spacing: -.01em; }
+h1, h2, h3, p { margin: 0; }
 
-h2 {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  margin: 0 0 8px;
-  color: var(--ink);
-  font-weight: 650;
+.mono, code, pre, kbd, .coord, .hex, .id-val, #st, #save-state, .zoom-label, .layer-count {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
-h2 .ico { color: var(--acc); }
-
-h3 {
-  font-size: 10px;
-  margin: 14px 0 7px;
-  color: var(--mute);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-}
-
-button, select, .btn {
+button, .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 0;
-  font: inherit;
-  color: var(--ink);
-  background: var(--panel);
+  min-height: 30px;
+  padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 5px 10px;
-  cursor: pointer;
+  background: var(--panel-2);
+  color: var(--ink);
+  border-radius: 0;
+  font-size: 12px;
+  font-weight: 500;
   white-space: nowrap;
-  transition: background .12s ease, border-color .12s ease, color .12s ease;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-button:hover, .btn:hover { border-color: var(--acc); background: var(--acc-soft); }
-
-button:active, .btn:active { transform: translateY(1px); }
-
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-summary:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 1px;
+button:hover, .btn:hover { background: #2a2a2f; border-color: #3a3a42; }
+button:active, .btn:active { background: #202024; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 1px solid var(--acc);
+  outline-offset: -1px;
 }
-
 button:disabled { opacity: .45; cursor: default; }
+button:disabled:hover { background: var(--panel-2); border-color: var(--line); }
 
-button:disabled:hover { border-color: var(--line); background: var(--panel); }
-
-.pri, .primary {
+.pri, .primary, button.primary {
   background: var(--acc);
   border-color: var(--acc);
-  color: #fff;
+  color: var(--acc-ink);
+  font-weight: 600;
+}
+.pri:hover, .primary:hover, button.primary:hover { background: #fbbf24; border-color: #fbbf24; }
+.pri:active, .primary:active, button.primary:active { background: #d97706; border-color: #d97706; }
+
+.icon-btn {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
 }
 
-.pri:hover, .primary:hover { background: var(--acc-dark); border-color: var(--acc-dark); color: #fff; }
+.icon-btn.on, button.on {
+  background: var(--acc-soft);
+  border-color: rgba(245, 158, 11, .45);
+  color: var(--acc);
+}
 
-.danger { color: var(--danger); }
+.ghost { background: transparent; }
+.ghost:hover { background: var(--panel-2); }
 
-.icon-btn { width: 32px; height: 32px; padding: 0; }
+.danger { color: #fca5a5; }
+.danger:hover { border-color: rgba(239,68,68,.5); color: #fecaca; background: rgba(239,68,68,.08); }
 
-input[type="text"], input[type="number"], textarea {
-  min-width: 0;
-  font: inherit;
-  color: var(--ink);
-  background: var(--code);
+input[type="text"], input[type="number"], input[type="search"], select, textarea {
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 4px 7px;
+  background: var(--panel-2);
+  color: var(--ink);
+  border-radius: 0;
+  font-size: 12px;
 }
 
 input[type="color"] {
   width: 100%;
-  height: 28px;
-  padding: 0;
+  min-height: 30px;
+  padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: none;
+  background: var(--panel-2);
+  border-radius: 0;
 }
 
-label { color: var(--mute); }
+textarea {
+  resize: vertical;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
 
-.row { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+label { font-size: 12px; color: var(--mute); }
 
-.spacer { flex: 1 1 auto; min-width: 0; }
+.divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--line);
+  flex: 0 0 1px;
+}
 
-.divider { width: 1px; height: 22px; flex: 0 0 auto; background: var(--line); margin: 0 2px; }
+.spacer { flex: 1 1 auto; }
 
-.hint { color: var(--mute); font-size: 11.5px; margin: 5px 0 0; }
+.hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--mute);
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  background: #1a1a1e;
+  color: var(--mute);
+  font-size: 10px;
+  line-height: 1.4;
+}
 
 [hidden] { display: none !important; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #3a3a42; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: #4a4a54; border: 2px solid transparent; background-clip: padding-box; }

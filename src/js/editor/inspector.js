@@ -1,17 +1,13 @@
 /** Property editor for the selected element (or the screen itself). */
 const Inspector = (() => {
-  const IMAGE_EXTRA = /^(name|anim|x|y|w|h|r|sw|sy|sx|ss|sc|so|dp)$/;
+  const IMAGE_EXTRA = /^(name|anim|x|y|w|h|r|sw|sy|sx|ss|sc|so|dp|hid|ig|ev|act|tgt|ms|ease|fn|tr|op)$/;
 
   const GROUPS = [
-    { title: 'Identity', icon: 'tag', keys: ['name', 'anim'] },
-    { title: 'Position & size', icon: 'grid', keys: ['x', 'y', 'w', 'h'] },
-    { title: 'Content', icon: 'type', keys: ['text', 'tc', 'fs', 'ta'] },
-    { title: 'Fill & image', icon: 'image',
-      keys: ['bg', 'grad', 'bg2', 'dir', 's1', 's2', 'im', 'fit', 'ds'] },
-    { title: 'Interactions', icon: 'bolt',
-      keys: ['ev', 'act', 'tgt', 'ms', 'ease', 'fn', 'pd', 'tr'] },
-    { title: 'Appearance', icon: 'sparkle', open: false,
-      keys: ['gl', 'gp', 'sx', 'ss', 'dp', 'tsx', 'tsy', 'tsc', 'tso', 'r', 'bw', 'bc', 'op', 'sw', 'sy', 'sc', 'so'] }
+    { title: 'Layout', icon: 'grid', keys: ['name', 'anim', 'x', 'y', 'w', 'h'] },
+    { title: 'LVGL Style', icon: 'sliders', keys: ['bg', 'bg2', 'grad', 'dir', 's1', 's2', 'r', 'bw', 'bc', 'op', 'sw', 'sy', 'sx', 'ss', 'sc', 'so', 'gl', 'gp', 'dp'] },
+    { title: 'Typography / Data', icon: 'type', keys: ['text', 'tc', 'fs', 'ta', 'tsx', 'tsy', 'tsc', 'tso', 'min', 'max', 'val', 'chk', 'rot', 'aa', 'st', 'ic', 'kc'] },
+    { title: 'Image', icon: 'image', keys: ['im', 'fit', 'ds'] },
+    { title: 'Events', icon: 'bolt', keys: ['ev', 'act', 'tgt', 'ms', 'ease', 'fn', 'pd', 'tr', 'hid', 'ig'] }
   ];
 
   const imagePreview = (node, container) => {
@@ -53,9 +49,10 @@ const Inspector = (() => {
       const image = Images.loaded[node.im];
       if (!image) return Utils.st('Add an image first');
       const ds = node.ds || (screen ? 2 : 1);
+      const W = State.screenW(), H = State.screenH();
       const base64 = Assets.encode(image,
-        Math.max(1, Math.round((screen ? 240 : node.w) / ds)),
-        Math.max(1, Math.round((screen ? 320 : node.h) / ds)),
+        Math.max(1, Math.round((screen ? W : node.w) / ds)),
+        Math.max(1, Math.round((screen ? H : node.h) / ds)),
         node.fit);
       Utils.st('assets.py cost: about ' + (base64.length / 1024).toFixed(1) + ' KB');
     };
@@ -138,7 +135,56 @@ const Inspector = (() => {
       container.appendChild(details);
     };
 
-    GROUPS.forEach((group) => addGroup(group.title, group.icon, group.keys, group.open));
+    GROUPS.forEach((group) => {
+      addGroup(group.title, group.icon, group.keys, group.open);
+      const last = container.lastElementChild;
+      if (group.title === 'Layout' && !screen && last && last.classList.contains('insp-group')) {
+        const body = last.querySelector('.group-body');
+        const row = document.createElement('div');
+        row.className = 'align-row';
+        row.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px';
+        [['left','Align left'],['hcenter','H center'],['right','Align right'],['top','Align top'],['vcenter','V center'],['bottom','Align bottom'],['center','Center']].forEach(([k, label]) => {
+          const b = document.createElement('button');
+          b.className = 'icon-btn';
+          b.title = label;
+          b.style.cssText = 'width:28px;min-width:28px;height:28px;padding:0';
+          b.appendChild(Utils.icon(k === 'center' ? 'fit' : 'align-' + k));
+          b.onclick = () => State.align(k);
+          row.appendChild(b);
+        });
+        body.insertBefore(row, body.firstChild);
+      }
+      if (group.title === 'Events' && last && last.classList.contains('insp-group')) {
+        const body = last.querySelector('.group-body');
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;gap:6px;margin-top:6px';
+
+        const openLogic = document.createElement('button');
+        openLogic.style.cssText = 'flex:1;font-size:11px;min-height:28px';
+        openLogic.append(Utils.icon('code'), document.createTextNode('Open app.py'));
+        openLogic.onclick = () => {
+          if (typeof Workspaces !== 'undefined') Workspaces.activate('code');
+          if (typeof CodeWorkspace !== 'undefined') CodeWorkspace.openFile('app.py');
+        };
+        const stub = document.createElement('button');
+        stub.style.cssText = 'flex:1;font-size:11px;min-height:28px';
+        stub.append(Utils.icon('bolt'), document.createTextNode('Add stubs'));
+        stub.onclick = () => {
+          if (typeof Workspaces !== 'undefined') Workspaces.activate('code');
+          if (typeof CodeWorkspace !== 'undefined') CodeWorkspace.openFile('app.py');
+          Utils.$('#stub')?.click();
+        };
+        const toStoryboard = document.createElement('button');
+        toStoryboard.style.cssText = 'flex:1;font-size:11px;min-height:28px';
+        toStoryboard.append(Utils.icon('bolt'), document.createTextNode('Screens'));
+        toStoryboard.onclick = () => {
+          // Flows are edited in the Screens (storyboard) workspace now.
+          if (typeof Workspaces !== 'undefined') Workspaces.activate('storyboard');
+        };
+        actions.append(openLogic, stub, toStoryboard);
+        body.appendChild(actions);
+      }
+    });
 
     const remaining = State.FIELDS.filter((field) => !used.has(field[0]) && applies(field[0], field[3]));
     if (remaining.length) {

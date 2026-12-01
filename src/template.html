@@ -4,98 +4,184 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CYD Studio</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat&display=swap">
+<!-- Optional Montserrat webfont only; the app uses system fonts otherwise and never requires network access. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&display=swap">
 <style>
 <!-- INLINE_CSS -->
 </style>
 </head>
 <body>
 
-<!-- Inline icon set: no external icon library or network request. -->
+<!-- Inline icon set: Lucide-style, uniform stroke, no external dependency. -->
 <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <symbol id="i-app" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><rect x="7" y="7" width="10" height="10" rx="2"/></symbol>
-  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12"/></symbol>
-  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 7 5 5-5 5"/><path d="M20 12H10a6 6 0 0 0 0 12"/></symbol>
-  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
-  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
-  <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
-  <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></symbol>
-  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
-  <symbol id="i-deploy" viewBox="0 0 24 24"><path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M5 15v4h14v-4"/></symbol>
-  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m0 0 4-4m-4 4-4-4"/><path d="M5 19h14"/></symbol>
-  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6"/></symbol>
+  <symbol id="i-app" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h8v8H8z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M3 13c1.5-3 4-5 8-5a8 8 0 1 1 0 16"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M21 13c-1.5-3-4-5-8-5a8 8 0 1 0 0 16"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+  <symbol id="i-deploy" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-  <symbol id="i-box" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></symbol>
-  <symbol id="i-type" viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6"/></symbol>
-  <symbol id="i-pointer" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8 12h8"/></symbol>
-  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></symbol>
-  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="m12 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></symbol>
-  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></symbol>
-  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5M14 4l-4 16"/></symbol>
-  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></symbol>
-  <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7 10h6M10 7v6"/></symbol>
-  <symbol id="i-screen" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M10 5h4"/></symbol>
-  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="8" cy="8" r="1.5"/></symbol>
-  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 2-2 2 2 0 0 1 2-2h1a2 2 0 0 0 2-2 9 9 0 0 0-9-12z"/><circle cx="8" cy="10" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="16" cy="10" r="1"/></symbol>
-  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 5 13h6l-1 9 9-12h-6z"/></symbol>
-  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
-  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/></symbol>
+  <symbol id="i-type" viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></symbol>
+  <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M4 4l7 17 2-7 7-2z"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.86-3.86a2 2 0 0 0-2.82 0L6 19"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 6-10 6L2 8z"/><path d="m2 12 10 6 10-6"/><path d="m2 16 10 6 10-6"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><polyline points="16,18 22,12 16,6"/><polyline points="8,6 2,12 8,18"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M11 8v6M8 11h6"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12 2H2v10l9.29 9.29a1 1 0 0 0 1.41 0l8.59-8.59a1 1 0 0 0 0-1.41Z"/><path d="M7 7h.01"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.96-4.03-9-9-9Z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v5"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3"/><circle cx="14" cy="4" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="20" r="2"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4,17 10,11 4,5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></symbol>
+  <symbol id="i-command" viewBox="0 0 24 24"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-align-left" viewBox="0 0 24 24"><path d="M21 6H3M15 12H3M17 18H3"/></symbol>
+  <symbol id="i-align-hcenter" viewBox="0 0 24 24"><path d="M21 6H3M17 12H7M19 18H5"/></symbol>
+  <symbol id="i-align-right" viewBox="0 0 24 24"><path d="M21 6H3M21 12H9M21 18H7"/></symbol>
+  <symbol id="i-align-top" viewBox="0 0 24 24"><path d="M21 3H3M8 7v14M12 7v10M16 7v6"/></symbol>
+  <symbol id="i-align-vcenter" viewBox="0 0 24 24"><path d="M21 12H3M8 7v10M12 5v14M16 8v8"/></symbol>
+  <symbol id="i-align-bottom" viewBox="0 0 24 24"><path d="M21 21H3M8 3v14M12 7v10M16 11v6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-toggle" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="7"/><circle cx="16" cy="12" r="3"/></symbol>
+  <symbol id="i-check-square" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-bar" viewBox="0 0 24 24"><rect x="2" y="9" width="20" height="6" rx="3"/><rect x="2" y="9" width="12" height="6" rx="3" fill="currentColor" stroke="none" opacity=".25"/></symbol>
+  <symbol id="i-arc" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M8 18a4 4 0 1 1 8 0"/></symbol>
+  <symbol id="i-spinner" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-panel-bottom" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 15h18"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
 </svg>
 
-<header class="topbar">
-  <div class="brand">
-    <svg class="ico brand-mark"><use href="#i-app"/></svg>
-    <h1>CYD Studio</h1>
-    <span class="brand-sub">LVGL UI designer</span>
-  </div>
-  <span class="divider"></span>
-  <div class="toolgroup" role="group" aria-label="History">
-    <button id="undo" class="icon-btn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ico"><use href="#i-undo"/></svg></button>
-    <button id="redo" class="icon-btn" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="ico"><use href="#i-redo"/></svg></button>
-  </div>
-  <div class="toolgroup" role="group" aria-label="Selection">
-    <button id="dup" class="icon-btn" title="Duplicate (Ctrl+D)" aria-label="Duplicate"><svg class="ico"><use href="#i-copy"/></svg></button>
-    <button id="del" class="icon-btn danger" title="Delete (Delete)" aria-label="Delete"><svg class="ico"><use href="#i-trash"/></svg></button>
-    <button id="up" class="icon-btn" title="Raise layer" aria-label="Raise"><svg class="ico"><use href="#i-up"/></svg></button>
-    <button id="dn" class="icon-btn" title="Lower layer" aria-label="Lower"><svg class="ico"><use href="#i-down"/></svg></button>
-  </div>
-  <div class="spacer"></div>
-  <div class="toolgroup" role="group" aria-label="Run">
-    <button id="play" class="btn primary"><svg class="ico"><use href="#i-play"/></svg><span>Play</span></button>
-    <button id="dp" class="btn primary"><svg class="ico"><use href="#i-deploy"/></svg><span>Deploy</span></button>
-  </div>
-</header>
-
-<div class="app-body">
-  <!-- Activity rail: the four stages of a project, like a conventional design tool. -->
-  <nav class="activity-bar" aria-label="Workspace panels">
-    <button class="activity on" data-panel="insert" title="Insert elements" aria-label="Insert elements"><svg class="ico"><use href="#i-plus"/></svg><span class="step-no">1</span></button>
-    <button class="activity" data-panel="style" title="Style elements" aria-label="Style elements"><svg class="ico"><use href="#i-sparkle"/></svg><span class="step-no">2</span></button>
-    <button class="activity" data-panel="layers" title="Layers" aria-label="Layers"><svg class="ico"><use href="#i-layers"/></svg><span class="step-no">3</span></button>
-    <button class="activity" data-panel="output" title="Generated output" aria-label="Generated output"><svg class="ico"><use href="#i-code"/></svg><span class="step-no">4</span></button>
-  </nav>
-
-  <main>
-    <!-- Left dock: only one stage is shown at a time. -->
-    <aside class="sidebar">
-      <section data-panel-body="insert">
-        <h2><svg class="ico"><use href="#i-plus"/></svg> Insert</h2>
-        <div class="row">
-          <button data-add="box" class="chip" title="Add a rectangle"><svg class="ico"><use href="#i-box"/></svg>Box</button>
-          <button data-add="label" class="chip" title="Add a text label"><svg class="ico"><use href="#i-type"/></svg>Label</button>
-          <button data-add="button" class="chip" title="Add a button"><svg class="ico"><use href="#i-pointer"/></svg>Button</button>
-          <button data-add="image" class="chip" title="Add an image (choose the file in Properties)"><svg class="ico"><use href="#i-image"/></svg>Image</button>
+<section id="home" class="home-screen">
+  <div class="home-shell">
+    <header class="home-hero">
+      <div class="home-brand">
+        <svg class="ico brand-mark"><use href="#i-app"/></svg>
+        <div>
+          <h1>CYD Studio</h1>
+          <p>Design LVGL interfaces for Cheap Yellow Display boards, then export MicroPython.</p>
         </div>
+      </div>
+      <div class="home-actions">
+        <button id="home-new" class="btn primary"><svg class="ico"><use href="#i-plus"/></svg><span>New project</span></button>
+        <button id="home-import" class="btn"><svg class="ico"><use href="#i-download"/></svg><span>Import .cyd</span></button>
+        <input type="file" id="home-import-input" accept=".cyd,.zip" hidden>
+      </div>
+    </header>
+    <div class="home-section-head">
+      <h2><svg class="ico"><use href="#i-layers"/></svg> Your projects</h2>
+      <p class="hint">Projects autosave in this browser. Export a <code>.cyd</code> file to back up or move a project.</p>
+    </div>
+    <div id="home-projects" class="project-grid"></div>
+    <p id="home-empty" class="home-empty" hidden>No projects yet. Create one to start designing.</p>
+    <div class="home-section-head" style="margin-top:28px">
+      <h2><svg class="ico"><use href="#i-sparkle"/></svg> Start from a template</h2>
+      <p class="hint">Every template is a complete project: screens, logic, code and hardware config.</p>
+    </div>
+    <div id="template-gallery" class="template-gallery"></div>
+  </div>
+</section>
 
-        <h3>Presets</h3>
-        <div class="row" id="pre"></div>
-      </section>
+<div id="editor" hidden>
+  <header class="topbar">
+    <button id="home-btn" class="icon-btn" title="Back to projects" aria-label="Back to projects"><svg class="ico"><use href="#i-home"/></svg></button>
+    <div class="brand">
+      <svg class="ico brand-mark"><use href="#i-app"/></svg>
+      <h1 id="project-title">CYD Studio</h1>
+    </div>
+    <span class="divider"></span>
+    <span class="target-chip" id="target-chip" title="Hardware target"><svg class="ico"><use href="#i-screen"/></svg><span id="target-label">ESP32-2432S028R • 320×240 ILI9341</span></span>
+    <span class="divider"></span>
+    <div class="toolgroup" role="group" aria-label="History">
+      <button id="undo" class="icon-btn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ico"><use href="#i-undo"/></svg></button>
+      <button id="redo" class="icon-btn" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="ico"><use href="#i-redo"/></svg></button>
+    </div>
+    <div class="toolgroup" role="group" aria-label="Selection">
+      <button id="dup" class="icon-btn" title="Duplicate (Ctrl+D)" aria-label="Duplicate"><svg class="ico"><use href="#i-copy"/></svg></button>
+      <button id="del" class="icon-btn danger" title="Delete (Delete)" aria-label="Delete"><svg class="ico"><use href="#i-trash"/></svg></button>
+    </div>
+    <span class="divider"></span>
+    <div class="toolgroup" role="group" aria-label="Zoom">
+      <button class="zoom-preset" data-zoom="0.5">50%</button>
+      <button class="zoom-preset on" data-zoom="1">100%</button>
+      <button class="zoom-preset" data-zoom="2">200%</button>
+    </div>
+    <button id="orient-toggle" class="icon-btn" title="Toggle orientation" aria-label="Toggle orientation"><svg class="ico"><use href="#i-rotate"/></svg></button>
+    <div class="spacer"></div>
+    <button id="cmd" class="icon-btn" title="Command palette (Ctrl+K)" aria-label="Command palette"><svg class="ico"><use href="#i-command"/></svg></button>
+    <button id="theme-toggle" class="icon-btn" title="Toggle light/dark theme" aria-label="Toggle theme" hidden><svg class="ico"><use href="#i-moon"/></svg></button>
+    <button id="assistant-toggle" class="btn" title="Toggle Assistant Editor (Design | Code)"><svg class="ico"><use href="#i-code"/></svg><span>Assistant</span></button>
+    <button id="connect-btn" class="btn" title="Connect board over Web Serial (opens the REPL)"><svg class="ico"><use href="#i-plug"/></svg><span>Connect</span></button>
+    <button id="ib-run-btn" class="btn primary" title="Check, build, and deploy to board"><svg class="ico"><use href="#i-play"/></svg><span>Run</span></button>
+    <button id="expcyd-top" class="btn primary" title="Export project as .cyd"><svg class="ico"><use href="#i-download"/></svg><span>Export .cyd</span></button>
+  </header>
 
-      <section data-panel-body="style" hidden>
-        <h2><svg class="ico"><use href="#i-sparkle"/></svg> Style</h2>
-        <p class="hint">Select an element, then apply an effect.</p>
-        <div class="row">
+  <div class="workspace-shell">
+    <nav class="activity-rail" role="tablist" aria-label="Workspaces">
+      <button data-workspace="design" class="activity on" title="Design (1)" aria-selected="true"><svg class="ico"><use href="#i-layers"/></svg><span>Design</span></button>
+      <button data-workspace="storyboard" class="activity" title="Screens / storyboard (2)" aria-selected="false"><svg class="ico"><use href="#i-panel-bottom"/></svg><span>Screens</span></button>
+      <button data-workspace="code" class="activity" title="Code (3)" aria-selected="false"><svg class="ico"><use href="#i-code"/></svg><span>Code</span></button>
+      <button data-workspace="assets" class="activity" title="Assets (4)" aria-selected="false"><svg class="ico"><use href="#i-image"/></svg><span>Assets</span></button>
+      <button data-workspace="hardware" class="activity" title="Hardware (5)" aria-selected="false"><svg class="ico"><use href="#i-sliders"/></svg><span>Hardware</span></button>
+      <button data-workspace="run" class="activity" title="Run / Debug (6)" aria-selected="false"><svg class="ico"><use href="#i-terminal"/></svg><span>Run</span></button>
+      <button data-workspace="project" class="activity" title="Project (7)" aria-selected="false"><svg class="ico"><use href="#i-tag"/></svg><span>Project</span></button>
+      <div class="rail-spacer"></div>
+      <div class="rail-presets" aria-label="Layout presets">
+        <button data-layout-preset="split" title="Split layout"><svg class="ico"><use href="#i-panel-bottom"/></svg></button>
+        <button data-layout-preset="code" title="Code layout"><svg class="ico"><use href="#i-code"/></svg></button>
+        <button data-layout-preset="debug" title="Debug layout"><svg class="ico"><use href="#i-play"/></svg></button>
+      </div>
+      <button id="focus-toggle" class="activity rail-util" title="Focus mode" aria-label="Focus mode"><svg class="ico"><use href="#i-eye"/></svg><span>Focus</span></button>
+      <button id="layout-reset" class="activity rail-util" title="Reset layout" aria-label="Reset layout"><svg class="ico"><use href="#i-fit"/></svg><span>Reset</span></button>
+    </nav>
+    <div class="workbench">
+    <section class="app-body ws-view active" data-ws="design">
+    <aside class="sidebar">
+      <div class="sidebar-tabs" role="tablist" aria-label="Sidebar panels">
+        <button class="sidebar-tab on" data-panel="widgets" role="tab" aria-selected="true"><svg class="ico"><use href="#i-box"/></svg><span>Widgets</span></button>
+        <button class="sidebar-tab" data-panel="presets" role="tab" aria-selected="false"><svg class="ico"><use href="#i-layers"/></svg><span>Presets</span></button>
+        <button class="sidebar-tab" data-panel="layers" role="tab" aria-selected="false"><svg class="ico"><use href="#i-layers"/></svg><span>Layers</span></button>
+      </div>
+
+      <section class="panel-body" data-panel-body="widgets">
+        <div class="panel-title">LVGL widgets</div>
+        <div class="widget-grid">
+          <button data-add="box" class="widget-card" title="lv.obj"><svg class="ico"><use href="#i-box"/></svg><span>Box</span><code>lv.obj</code></button>
+          <button data-add="label" class="widget-card" title="lv.label"><svg class="ico"><use href="#i-type"/></svg><span>Label</span><code>lv.label</code></button>
+          <button data-add="button" class="widget-card" title="lv.button"><svg class="ico"><use href="#i-pointer"/></svg><span>Button</span><code>lv.btn</code></button>
+          <button data-add="image" class="widget-card" title="lv.image"><svg class="ico"><use href="#i-image"/></svg><span>Image</span><code>lv.img</code></button>
+          <button data-add="slider" class="widget-card" title="lv.slider"><svg class="ico"><use href="#i-sliders"/></svg><span>Slider</span><code>lv.slider</code></button>
+          <button data-add="switch" class="widget-card" title="lv.switch"><svg class="ico"><use href="#i-toggle"/></svg><span>Switch</span><code>lv.switch</code></button>
+          <button data-add="checkbox" class="widget-card" title="lv.checkbox"><svg class="ico"><use href="#i-check-square"/></svg><span>Checkbox</span><code>lv.checkbox</code></button>
+          <button data-add="bar" class="widget-card" title="lv.bar"><svg class="ico"><use href="#i-bar"/></svg><span>Bar</span><code>lv.bar</code></button>
+          <button data-add="arc" class="widget-card" title="lv.arc"><svg class="ico"><use href="#i-arc"/></svg><span>Arc</span><code>lv.arc</code></button>
+          <button data-add="spinner" class="widget-card" title="lv.spinner"><svg class="ico"><use href="#i-spinner"/></svg><span>Spinner</span><code>lv.spinner</code></button>
+          <button data-add="dropdown" class="widget-card" title="lv.dropdown"><svg class="ico"><use href="#i-layers"/></svg><span>Dropdown</span><code>lv.dropdown</code></button>
+          <button data-add="roller" class="widget-card" title="lv.roller"><svg class="ico"><use href="#i-sliders"/></svg><span>Roller</span><code>lv.roller</code></button>
+          <button data-add="textarea" class="widget-card" title="lv.textarea"><svg class="ico"><use href="#i-type"/></svg><span>Text area</span><code>lv.textarea</code></button>
+          <button data-add="chart" class="widget-card" title="lv.chart"><svg class="ico"><use href="#i-bar"/></svg><span>Chart</span><code>lv.chart</code></button>
+          <button data-add="line" class="widget-card" title="lv.line"><svg class="ico"><use href="#i-box"/></svg><span>Line</span><code>lv.line</code></button>
+        </div>
+        <div class="panel-title" style="margin-top:16px">Quick effects</div>
+        <div class="row wrap">
           <button id="gl" title="Toggle glossy gradient">Gloss</button>
           <button id="bv" title="Add a highlight edge">Bevel</button>
           <button id="ins" title="Make the element look recessed">Inset</button>
@@ -103,111 +189,416 @@
           <button id="dpm" title="Reduce depth">Depth -</button>
           <button id="dpp" title="Increase depth">Depth +</button>
         </div>
-        <h3>Texture</h3>
-        <div class="row">
-          <select id="tx" title="Texture pattern">
-            <option>linen</option><option>noise</option><option>brushed</option><option>pinstripe</option>
-          </select>
-          <input type="color" id="tb" value="#7a8696" style="width:44px" title="Texture base colour">
-          <button id="ta" title="Apply texture to the screen or selected element">Apply</button>
+        <div class="row wrap" style="margin-top:8px">
+          <select id="tx" title="Texture pattern" style="flex:1;min-width:0"><option>linen</option><option>noise</option><option>brushed</option><option>pinstripe</option></select>
+          <input type="color" id="tb" value="#7a8696" style="width:44px;padding:2px" title="Texture base colour">
+          <button id="ta" title="Apply texture">Apply</button>
         </div>
       </section>
 
-      <section data-panel-body="layers" hidden>
-        <h2><svg class="ico"><use href="#i-layers"/></svg> Layers</h2>
-        <p class="hint">Top layer first. Use Raise / Lower in the toolbar.</p>
-        <div id="layers"></div>
+      <section class="panel-body" data-panel-body="presets" hidden>
+        <div class="panel-title">Presets</div>
+        <p class="hint" style="margin-bottom:10px">Drop premade UI patterns onto the screen.</p>
+        <div id="pre" class="preset-list"></div>
+      </section>
+
+      <section class="panel-body" data-panel-body="layers" hidden>
+        <div class="panel-title">Layers <span id="layer-count" class="layer-count"></span></div>
+        <label class="layer-search"><svg class="ico"><use href="#i-search"/></svg><input id="layer-filter" type="search" placeholder="Filter layers" aria-label="Filter layers"></label>
+        <div id="layers" class="layer-list"></div>
+        <p id="layer-empty" class="hint" hidden>No layers match.</p>
       </section>
     </aside>
+    <div class="split-v" id="split-left" role="separator" aria-orientation="vertical" aria-label="Resize sidebar"></div>
 
-    <!-- Centre: screen tabs and the live artboard. -->
-    <section id="col">
-      <div class="canvas-toolbar pane">
-        <div id="pages" class="row"></div>
+    <section class="canvas-stage">
+      <div class="canvas-toolbar">
         <div class="canvas-tools">
-          <label title="Align dragged elements to a grid"><svg class="ico"><use href="#i-grid"/></svg><select id="grid"><option>1</option><option selected>4</option><option>8</option></select></label>
-          <label title="Scale the 240×320 preview"><svg class="ico"><use href="#i-zoom"/></svg><select id="zoom"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option></select></label>
+          <div id="pages" class="pages-bar"></div>
+        </div>
+        <div class="canvas-tools">
+          <div class="toolgroup mini" role="group" aria-label="Align selection">
+            <button id="align-left" data-align="left" class="icon-btn" title="Align left" aria-label="Align left"><svg class="ico"><use href="#i-align-left"/></svg></button>
+            <button id="align-hcenter" data-align="hcenter" class="icon-btn" title="Align horizontal centers" aria-label="Align horizontal centers"><svg class="ico"><use href="#i-align-hcenter"/></svg></button>
+            <button id="align-right" data-align="right" class="icon-btn" title="Align right" aria-label="Align right"><svg class="ico"><use href="#i-align-right"/></svg></button>
+            <button id="align-top" data-align="top" class="icon-btn" title="Align top" aria-label="Align top"><svg class="ico"><use href="#i-align-top"/></svg></button>
+            <button id="align-vcenter" data-align="vcenter" class="icon-btn" title="Align vertical centers" aria-label="Align vertical centers"><svg class="ico"><use href="#i-align-vcenter"/></svg></button>
+            <button id="align-bottom" data-align="bottom" class="icon-btn" title="Align bottom" aria-label="Align bottom"><svg class="ico"><use href="#i-align-bottom"/></svg></button>
+          </div>
+          <button id="grid-toggle" class="icon-btn" title="Toggle pixel grid (Ctrl+')" aria-label="Toggle pixel grid"><svg class="ico"><use href="#i-grid"/></svg></button>
+          <label class="snap-label" title="Snap to grid"><select id="grid"><option value="1">1px</option><option value="4" selected>4px</option><option value="8">8px</option></select></label>
+          <div class="toolgroup mini" role="group" aria-label="Zoom controls">
+            <button id="zoom-out" class="icon-btn" title="Zoom out" aria-label="Zoom out"><svg class="ico"><use href="#i-minus"/></svg></button>
+            <button id="zoom-fit" class="icon-btn" title="Zoom to fit" aria-label="Zoom to fit"><svg class="ico"><use href="#i-fit"/></svg></button>
+            <button id="zoom-in" class="icon-btn" title="Zoom in" aria-label="Zoom in"><svg class="ico"><use href="#i-plus"/></svg></button>
+          </div>
+          <select id="zoom" hidden><option value="0.5">50%</option><option value="1" selected>100%</option><option value="2">200%</option></select>
+          <span id="zoom-label" class="zoom-label">100%</span>
         </div>
       </div>
       <div id="wrap">
+        <div class="canvas-meta">
+          <span id="canvas-size" class="canvas-meta-item">320 × 240</span>
+          <span id="cursor-coords" class="canvas-meta-item">(X, Y)</span>
+        </div>
         <div id="holder">
           <div id="scr">
             <div id="cl"></div>
+            <div id="grid-overlay" hidden></div>
             <div id="ov"></div>
           </div>
         </div>
       </div>
     </section>
+    <div class="split-v" id="ib-assistant-split" role="separator" aria-orientation="vertical" aria-label="Resize assistant editor" hidden></div>
+    <section class="ib-assistant-pane pane" id="ib-assistant-pane" hidden>
+      <div class="pane-head">
+        <span class="panel-title" style="margin:0">Assistant</span>
+        <span id="ib-assistant-file" class="mono" style="font-size:11px;color:var(--acc)">ctl_main.py</span>
+        <div class="pane-actions">
+          <button id="ib-assistant-close" class="icon-btn" title="Close Assistant Editor"><svg class="ico"><use href="#i-minus"/></svg></button>
+        </div>
+      </div>
+      <div id="ib-assistant-editor" class="ib-assistant-editor"></div>
+    </section>
+    <div class="split-v" id="split-right" role="separator" aria-orientation="vertical" aria-label="Resize inspector"></div>
 
-    <!-- Right dock: properties for whatever is selected. -->
     <aside class="inspector">
-      <h2><svg class="ico"><use href="#i-sliders"/></svg> Properties <span id="sel-name" class="sel-name"></span></h2>
-      <p class="hint">Click empty canvas to edit the screen itself.</p>
+      <div class="inspector-head">
+        <h2><svg class="ico"><use href="#i-sliders"/></svg> Inspector <span id="sel-name" class="sel-name"></span></h2>
+        <p class="hint">Select a widget to edit its LVGL properties.</p>
+      </div>
       <div id="insp"></div>
     </aside>
-  </main>
+    </section>
+
+    <!-- ======================= Code workspace ======================= -->
+    <section class="ws-view code-view" data-ws="code">
+      <div class="code-shell">
+        <aside class="code-tree pane" id="code-tree">
+          <div class="pane-head">
+            <span class="panel-title" style="margin:0">Explorer</span>
+            <div class="pane-actions">
+              <button id="file-new" class="icon-btn" title="New file"><svg class="ico"><use href="#i-plus"/></svg></button>
+              <button id="file-folder" class="icon-btn" title="New folder"><svg class="ico"><use href="#i-box"/></svg></button>
+              <button id="file-import" class="icon-btn" title="Import files"><svg class="ico"><use href="#i-download"/></svg></button>
+              <input type="file" id="file-import-input" multiple hidden>
+            </div>
+          </div>
+          <div id="file-tree" class="file-tree"></div>
+          <div class="pane-foot">
+            <button id="open-project-folder" title="Open a real folder on disk">Open folder</button>
+            <button id="save-project-folder" title="Save project folder">Save folder</button>
+          </div>
+        </aside>
+        <div class="split-v" id="code-split-tree" role="separator" aria-orientation="vertical" aria-label="Resize file tree"></div>
+        <section class="code-main pane">
+          <div class="code-topline">
+            <div id="code-tabs" class="code-tabs" role="tablist" aria-label="Open files"></div>
+            <div class="pane-actions">
+              <button id="code-split-editor" class="icon-btn" title="Split editor"><svg class="ico"><use href="#i-panel-bottom"/></svg></button>
+              <button id="quick-open-btn" class="icon-btn" title="Quick open (Ctrl+P)"><svg class="ico"><use href="#i-search"/></svg></button>
+            </div>
+          </div>
+          <div id="code-breadcrumbs" class="code-breadcrumbs"></div>
+          <div class="code-editor-area">
+            <div id="code-editor-host" class="code-editor-host"></div>
+            <div id="code-editor-host-2" class="code-editor-host second" hidden></div>
+          </div>
+          <div id="code-findbar" class="code-findbar" hidden></div>
+          <div id="code-problems-panel" class="code-problems-panel" hidden></div>
+        </section>
+        <div class="split-v" id="code-split-outline" role="separator" aria-orientation="vertical" aria-label="Resize outline"></div>
+        <aside class="code-outline pane" id="code-outline-pane">
+          <div class="pane-head"><span class="panel-title" style="margin:0">Outline</span></div>
+          <div id="code-outline" class="outline-list"></div>
+          <div class="pane-head"><span class="panel-title" style="margin:0">Problems</span></div>
+          <div id="problem-list" class="problem-list"></div>
+          <div class="pane-head"><span class="panel-title" style="margin:0">Search project</span></div>
+          <label class="layer-search"><svg class="ico"><use href="#i-search"/></svg><input id="project-search" type="search" placeholder="Find in files" aria-label="Find in files"></label>
+          <div id="project-search-results" class="search-results"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ======================= Screens / storyboard ======================= -->
+    <section class="ws-view storyboard-view" data-ws="storyboard">
+      <div class="sb-shell">
+        <div class="sb-toolbar pane-head">
+          <span class="panel-title" style="margin:0">Screen Flow</span>
+          <button id="sb-add-screen" class="btn" title="Add a screen"><svg class="ico"><use href="#i-plus"/></svg><span>Screen</span></button>
+          <span class="hint">Control-drag from a screen to another to add a segue · double-click to open in Design</span>
+          <span class="spacer"></span>
+          <button id="sb-zoom-out" class="icon-btn" title="Zoom out">−</button>
+          <span id="sb-zoom-label" class="hint">100%</span>
+          <button id="sb-zoom-in" class="icon-btn" title="Zoom in">+</button>
+          <button id="sb-fit" class="icon-btn" title="Fit to view">Fit</button>
+        </div>
+        <div class="sb-canvas-wrap" id="sb-canvas-wrap">
+          <div id="sb-canvas" class="sb-canvas">
+            <svg id="sb-edges" class="sb-edges" aria-hidden="true"></svg>
+            <div id="sb-nodes" class="sb-nodes"></div>
+          </div>
+          <div id="sb-empty" class="empty-state" hidden>
+            <svg class="ico"><use href="#i-screen"/></svg>
+            <p>No screens yet. Add one to start a flow.</p>
+          </div>
+        </div>
+        <div class="split-v" id="sb-split-inspector" role="separator" aria-orientation="vertical" aria-label="Resize screen inspector"></div>
+        <aside class="sb-inspector-pane pane">
+          <div class="pane-head"><span class="panel-title" style="margin:0">Screen</span></div>
+          <div id="sb-inspector" class="sb-inspector-body"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ======================= Assets workspace ======================= -->
+    <section class="ws-view assets-view" data-ws="assets">
+      <div class="assets-shell">
+        <aside class="assets-side pane">
+          <div class="pane-head"><span class="panel-title" style="margin:0">Assets</span>
+            <button id="asset-import-btn" class="icon-btn" title="Import asset"><svg class="ico"><use href="#i-plus"/></svg></button>
+            <input type="file" id="asset-import" accept="image/*,.ttf,.otf,.wav,.mp3,.json,.csv" multiple hidden>
+          </div>
+          <div id="asset-list" class="asset-list"></div>
+          <div class="pane-head"><span class="panel-title" style="margin:0">Conversion</span></div>
+          <div id="asset-settings" class="asset-settings"></div>
+          <div class="pane-head"><span class="panel-title" style="margin:0">Fonts</span></div>
+          <div id="font-tools" class="font-tools"></div>
+        </aside>
+        <section class="assets-main pane">
+          <div class="pane-head"><span class="panel-title" style="margin:0">Preview &amp; budget</span>
+            <button id="asset-delete" class="danger" title="Delete asset">Delete</button>
+          </div>
+          <div id="asset-preview" class="asset-preview"></div>
+          <div id="asset-budget" class="asset-budget"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ======================= Hardware workspace ======================= -->
+    <section class="ws-view hardware-view" data-ws="hardware">
+      <div class="hw-shell">
+        <aside class="hw-boards pane">
+          <div class="pane-head"><span class="panel-title" style="margin:0">Board profile</span></div>
+          <div id="board-list" class="board-list"></div>
+        </aside>
+        <section class="hw-config pane">
+          <div class="pane-head"><span class="panel-title" style="margin:0">Display, touch &amp; peripherals</span></div>
+          <div id="board-config" class="board-config"></div>
+        </section>
+        <aside class="hw-pins pane">
+          <div class="pane-head"><span class="panel-title" style="margin:0">Pin-out</span></div>
+          <div id="pinout" class="pinout"></div>
+          <div id="pin-conflicts" class="pin-conflicts"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ======================= Run / debug workspace ======================= -->
+    <section class="ws-view run-view" data-ws="run">
+      <div class="run-shell">
+        <section class="sim-main pane">
+          <div class="pane-head sim-toolbar">
+            <span class="panel-title" style="margin:0">Simulator</span>
+            <button id="sim-run" class="pri">Run</button>
+            <button id="sim-stop">Stop</button>
+            <button id="sim-reset">Reset</button>
+            <label class="inline-check"><input type="checkbox" id="sim-follow" checked> Follow logic</label>
+            <span id="sim-fidelity" class="hint">Behavioral simulation — visual fidelity approximate</span>
+          </div>
+          <div class="sim-stage" id="sim-stage">
+            <div class="sim-device" id="sim-device">
+              <div class="sim-bezel">
+                <div id="sim-screen" class="sim-screen"></div>
+              </div>
+              <div class="sim-buttons">
+                <button data-sim-btn="boot">BOOT</button>
+                <button data-sim-btn="reset">RST</button>
+              </div>
+            </div>
+            <div class="sim-scope" id="sim-scope"></div>
+          </div>
+          <div class="sim-debug" id="sim-debug">
+            <div class="pane-head"><span class="panel-title" style="margin:0">Logic debugger</span>
+              <button id="debug-step" class="icon-btn" title="Step"><svg class="ico"><use href="#i-play"/></svg></button>
+              <button id="debug-clear" class="icon-btn" title="Clear trace"><svg class="ico"><use href="#i-trash"/></svg></button>
+            </div>
+            <div id="debug-trace" class="debug-trace"></div>
+            <div class="pane-head"><span class="panel-title" style="margin:0">Watch</span></div>
+            <div id="debug-watch" class="debug-watch"></div>
+          </div>
+        </section>
+        <aside class="sim-side pane">
+          <div class="pane-head"><span class="panel-title" style="margin:0">Virtual hardware</span></div>
+          <div id="virtual-hardware" class="virtual-hardware"></div>
+          <div class="pane-head"><span class="panel-title" style="margin:0">Device files</span>
+            <button id="device-refresh" class="icon-btn" title="Refresh"><svg class="ico"><use href="#i-rotate"/></svg></button>
+          </div>
+          <div id="device-files" class="device-files"></div>
+          <div class="pane-head"><span class="panel-title" style="margin:0">Performance</span></div>
+          <div id="perf-panel" class="perf-panel"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ======================= Project workspace ======================= -->
+    <section class="ws-view project-view" data-ws="project">
+      <div class="project-shell">
+        <section class="project-main pane">
+          <div class="pane-head"><span class="panel-title" style="margin:0">Project settings</span></div>
+          <div id="project-settings" class="project-settings"></div>
+          <div class="pane-head"><span class="panel-title" style="margin:0">Snapshots</span>
+            <button id="snapshot-create" class="btn">Checkpoint now</button>
+          </div>
+          <div id="snapshot-list" class="snapshot-list"></div>
+          <div id="snapshot-diff" class="snapshot-diff" hidden></div>
+        </section>
+        <aside class="project-side pane">
+          <div class="pane-head"><span class="panel-title" style="margin:0">Status</span></div>
+          <div id="project-summary" class="project-summary"></div>
+          <div class="pane-head"><span class="panel-title" style="margin:0">Help &amp; docs</span></div>
+          <div id="project-help" class="project-help"></div>
+          <div class="pane-head"><span class="panel-title" style="margin:0">Storage</span></div>
+          <div id="project-danger" class="project-danger"></div>
+        </aside>
+      </div>
+    </section>
+
+    </div><!-- /workbench -->
+  </div><!-- /workspace-shell -->
+  <div class="split-h" id="split-bottom" role="separator" aria-orientation="horizontal" aria-label="Resize code drawer" hidden></div>
+
+  <section class="output-dock" id="output" hidden>
+    <div class="dock-head">
+      <button id="drawer-toggle" class="dock-toggle" title="Toggle code drawer" aria-label="Toggle code drawer"><svg class="ico"><use href="#i-panel-bottom"/></svg><span>MicroPython</span></button>
+      <div class="tabs">
+        <button id="t1" class="on" title="Live screen code"><svg class="ico"><use href="#i-code"/></svg>Screen</button>
+        <select id="fsel" title="Generated file"></select>
+        <button id="t3" title="Event handlers">app.py</button>
+        <button id="t4" title="Entry point">main.py</button>
+        <button id="t5" title="Display config">lv_config.py</button>
+        <button id="t7" title="Image assets">assets.py</button>
+        <button id="t2" title="Project JSON">Project</button>
+        <button id="t6" title="Serial console">Console</button>
+        <button id="t8" title="Problems">Problems</button>
+      </div>
+      <div class="dock-actions">
+        <button id="cp" title="Copy current output"><svg class="ico"><use href="#i-copy"/></svg><span>Copy</span></button>
+        <button id="zp" title="Download ZIP"><svg class="ico"><use href="#i-download"/></svg><span>ZIP</span></button>
+        <button id="deploy-board" class="btn" title="Deploy to board"><svg class="ico"><use href="#i-deploy"/></svg><span>Deploy</span></button>
+      </div>
+    </div>
+    <div class="dock-body" id="dock-body">
+      <pre id="code"></pre>
+      <div id="pj" hidden>
+        <textarea id="pjt" spellcheck="false"></textarea>
+        <div class="row" style="margin-top:6px">
+          <button id="ap">Load JSON</button>
+          <button id="expcyd" title="Export .cyd"><svg class="ico"><use href="#i-download"/></svg>.cyd</button>
+          <button id="impcyd" title="Import .cyd"><svg class="ico"><use href="#i-plus"/></svg>Import .cyd</button>
+          <input type="file" id="cydin" accept=".cyd,.zip" hidden>
+        </div>
+      </div>
+      <div id="appw" hidden>
+        <div class="row" style="margin-bottom:6px;gap:6px;align-items:center">
+          <select id="app-file" style="max-width:220px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px"><option value="app.py">app.py</option></select>
+          <button id="app-new-file" title="Create a user Python file">+ File</button>
+          <button id="app-del-file" title="Delete selected user file">Delete</button>
+          <span class="hint" style="margin-left:auto;font-size:11px">User logic preserved across visual edits</span>
+        </div>
+        <textarea id="app" spellcheck="false"></textarea>
+        <div class="row" style="margin-top:6px;gap:6px">
+          <button id="stub">Add handler stubs</button>
+        </div>
+      </div>
+      <pre id="mainpy" hidden></pre>
+      <pre id="asp" hidden></pre>
+      <div id="problems" hidden class="problems-dock"></div>
+      <div id="cfg" hidden>
+        <div id="cfgc" class="row"></div>
+        <pre id="cfgp" style="height:140px;margin-top:8px"></pre>
+      </div>
+      <div id="con" hidden>
+        <div class="row" style="margin-bottom:6px;gap:6px;align-items:center">
+          <button id="cn" class="pri">Connect</button>
+          <button id="rs">Reset</button>
+          <button id="ir">Interrupt</button>
+          <button id="sync-files" title="Upload project files to device">Sync files</button>
+          <button id="ls-files" title="List files on device">ls</button>
+          <button id="term-clear" title="Clear terminal">Clear</button>
+          <span id="ib-run-status" class="hint" style="font-size:11px"></span>
+          <span class="hint" style="margin-left:auto;font-size:11px">WebSerial MicroPython REPL</span>
+        </div>
+        <div id="term-wrap" style="height:calc(var(--dock-h,200px) - 90px);min-height:120px;background:#111114;border:1px solid var(--line-soft);overflow:hidden">
+          <div id="term" style="height:100%"></div>
+        </div>
+        <pre id="cout" hidden></pre>
+        <div id="ib-run-traces" class="ib-run-traces" hidden></div>
+        <input type="text" id="cin" hidden>
+      </div>
+    </div>
+  </section>
+
+  <footer class="statusbar">
+    <span id="save-state" class="save-state"><svg class="ico"><use href="#i-check"/></svg><span>Saved</span></span>
+    <span class="divider"></span>
+    <span id="st" class="status-msg">Ready</span>
+    <span class="spacer"></span>
+    <button id="status-board" class="status-chip" title="Board profile">ESP32-2432S028R</button>
+    <span class="divider"></span>
+    <button id="status-conn" class="status-chip" title="Serial connection">Not connected</button>
+    <span class="divider"></span>
+    <button id="status-problems" class="status-chip" title="Project problems">No problems</button>
+    <span class="divider"></span>
+    <span id="status-coords" class="mono">(0, 0)</span>
+    <span class="divider"></span>
+    <span id="status-size" class="mono">320 × 240</span>
+  </footer>
 </div>
 
-<!-- Bottom dock: generated files, project data and board tools. -->
-<section class="output-dock" id="output">
-  <div class="dock-head">
-    <span class="dock-title"><svg class="ico"><use href="#i-code"/></svg> Output</span>
-    <div class="tabs">
-      <button id="t1" class="on" title="Python code for the current screen"><svg class="ico"><use href="#i-code"/></svg>Screen code</button>
-      <select id="fsel" title="Generated file"></select>
-      <button id="t3" title="Your event handlers"><svg class="ico"><use href="#i-bolt"/></svg>app.py</button>
-      <button id="t4" title="LVGL entry point">main.py</button>
-      <button id="t5" title="Display and touch setup">lv_config.py</button>
-      <button id="t7" title="Image data">assets.py</button>
-      <button id="t2" title="Edit the whole project as JSON">Project</button>
-      <button id="t6" title="Serial console"><svg class="ico"><use href="#i-terminal"/></svg>Console</button>
+<div id="quick-open" class="palette" hidden role="dialog" aria-modal="true" aria-label="Quick open">
+  <div class="palette-box">
+    <div class="palette-input">
+      <svg class="ico"><use href="#i-search"/></svg>
+      <input id="quick-open-input" type="search" placeholder="Open file by name… (Ctrl+P)" autocomplete="off" spellcheck="false" aria-label="Search files">
+      <kbd>Esc</kbd>
     </div>
-    <div class="dock-actions">
-      <button id="cp" title="Copy the current tab"><svg class="ico"><use href="#i-clipboard"/></svg><span>Copy</span></button>
-      <button id="zp" title="Download the full project"><svg class="ico"><use href="#i-download"/></svg>ZIP</button>
-    </div>
+    <div id="quick-open-results" class="palette-results"></div>
+    <div class="palette-foot"><span>↑↓ Navigate</span><span>Enter Open</span><span>Esc Close</span></div>
   </div>
-  <div class="dock-body">
-    <pre id="code"></pre>
+</div>
 
-    <div id="pj" hidden>
-      <textarea id="pjt" spellcheck="false"></textarea>
-      <button id="ap" style="margin-top:6px">Load JSON</button>
-    </div>
-
-    <div id="appw" hidden>
-      <textarea id="app" spellcheck="false"></textarea>
-      <button id="stub" style="margin-top:6px">Add handler stubs</button>
-    </div>
-
-    <pre id="mainpy" hidden></pre>
-    <pre id="asp" hidden></pre>
-
-    <div id="cfg" hidden>
-      <div id="cfgc" class="row"></div>
-      <pre id="cfgp" style="height:180px;margin-top:8px"></pre>
-    </div>
-
-    <div id="con" hidden>
-      <div class="row">
-        <button id="cn" class="pri">Connect</button>
-        <button id="rs">Reset</button>
-        <button id="ir">Interrupt</button>
-        <input type="text" id="cin" placeholder="REPL input, Enter to send" style="flex:1;min-width:120px">
-      </div>
-      <pre id="cout" style="height:180px;margin-top:8px"></pre>
-    </div>
+<div id="modal-root" class="modal-root" hidden role="dialog" aria-modal="true" aria-label="Dialog">
+  <div class="modal-backdrop"></div>
+  <div class="modal-card">
+    <header class="modal-head"><h2 id="modal-title">Dialog</h2>
+      <button id="modal-close" class="icon-btn" aria-label="Close dialog"><svg class="ico"><use href="#i-minus"/></svg></button>
+    </header>
+    <div id="modal-body" class="modal-body"></div>
+    <footer id="modal-foot" class="modal-foot"></footer>
   </div>
-</section>
+</div>
 
-<footer class="statusbar">
-  <svg class="ico"><use href="#i-screen"/></svg>
-  <span>240 × 320</span>
-  <span class="divider"></span>
-  <span id="st"></span>
-  <span class="spacer"></span>
-  <span>LVGL · MicroPython</span>
-</footer>
+<div id="toast-host" class="toast-host" aria-live="polite"></div>
+
+<div id="command-palette" class="palette" hidden role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="palette-box">
+    <div class="palette-input">
+      <svg class="ico"><use href="#i-command"/></svg>
+      <input id="palette-input" type="search" placeholder="Type a command, or ? for shortcuts" autocomplete="off" spellcheck="false" aria-label="Search commands">
+      <kbd>Esc</kbd>
+    </div>
+    <div id="palette-results" class="palette-results"></div>
+    <div class="palette-foot"><span>↑↓ Navigate</span><span>Enter Run</span><span>Esc Close</span></div>
+  </div>
+</div>
+
+<div id="context-menu" class="context-menu" hidden role="menu"></div>
+
+<svg id="ib-drag-svg" class="ib-drag-svg" hidden></svg>
+<div id="ib-conn-popover" class="ib-popover" hidden role="dialog" aria-label="Create connection"></div>
+<div id="ib-ctx-popup" class="ib-popover ib-ctx-popup" hidden role="dialog" aria-label="Element connections"></div>
 
 <script>
 <!-- INLINE_JS -->

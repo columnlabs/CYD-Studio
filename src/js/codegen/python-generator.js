@@ -35,13 +35,13 @@ const PythonCodegen = (() => {
         L(`unlock(${ref}, ${range.lo}, ${range.hi}, ${hint}, lambda: call(H, ${J(node.fn || 'unlock')}, ids))`);
       } else if (node.ev !== 'none' && node.act !== 'none') {
         const target = node.tgt && State.byName(node.tgt) ? `ids[${J(node.tgt)}]` : ref;
-        const event = { click: 'CLICKED', press: 'PRESSED', release: 'RELEASED' }[node.ev];
+        const event = { click: 'CLICKED', press: 'PRESSED', release: 'RELEASED', 'value-changed': 'VALUE_CHANGED' }[node.ev];
         const action = node.act === 'goto'
           ? `ui.display(${J(node.tgt)}, ${J(node.tr || 'none')}, ${node.ms}, ${J(node.ease)})`
           : node.act === 'call'
             ? `call(H, ${J(node.fn || node.name)}, ids)`
             : `play(${J(node.act)}, ${target}, ${node.ms}, ${J(node.ease)})`;
-        L(`${ref}.add_flag(lv.obj.FLAG.CLICKABLE)`);
+        if (event !== 'VALUE_CHANGED') L(`${ref}.add_flag(lv.obj.FLAG.CLICKABLE)`);
         L(`${ref}.add_event_cb(lambda e: ${action}, lv.EVENT.${event}, None)`);
       }
     });
@@ -132,8 +132,9 @@ const PythonCodegen = (() => {
     };
 
     const S = State.data.S;
+    const W = State.screenW(), H = State.screenH();
     style('scr', S.scr, true);
-    if (S.scr.im) image('bg', 240, 320, 0, 0, State.data.PN + '_bg', S.scr.ds || 2);
+    if (S.scr.im) image('bg', W, H, 0, 0, State.data.PN + '_bg', S.scr.ds || 2);
 
     S.nodes.forEach((node, index) => {
       const name = variableFor(node, index);
@@ -161,6 +162,124 @@ const PythonCodegen = (() => {
         text(name, node, node.ta.toUpperCase());
         L(`${name}.set_pos(${node.x}, ${node.y})`);
         L(`${name}.set_width(${node.w})`);
+      } else if (node.t === 'slider') {
+        L(`${name} = lv.slider(scr)`);
+        L(`${name}.set_pos(${node.x}, ${node.y})`);
+        L(`${name}.set_size(${node.w}, ${node.h})`);
+        L(`${name}.set_range(${node.min ?? 0}, ${node.max ?? 100})`);
+        L(`${name}.set_value(${node.val ?? 0}, False)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.bg || '#d7dde6')}), lv.PART.MAIN)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.ic || '#2563eb')}), lv.PART.INDICATOR)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.kc || '#ffffff')}), lv.PART.KNOB)`);
+        L(`${name}.set_style_radius(${node.r ?? 8}, lv.PART.MAIN)`);
+        L(`${name}.set_style_radius(${node.r ?? 8}, lv.PART.INDICATOR)`);
+        if (node.bw) {
+          L(`${name}.set_style_border_width(${node.bw}, lv.PART.MAIN)`);
+          L(`${name}.set_style_border_color(lv.color_hex(${hx(node.bc || '#000000')}), lv.PART.MAIN)`);
+        }
+        if ((node.op ?? 100) < 100) L(`${name}.set_style_opa(${Math.round((node.op ?? 100) * 2.55)}, 0)`);
+      } else if (node.t === 'switch') {
+        L(`${name} = lv.switch(scr)`);
+        L(`${name}.set_pos(${node.x}, ${node.y})`);
+        L(`${name}.set_size(${node.w}, ${node.h})`);
+        if (node.chk) L(`${name}.add_state(lv.STATE.CHECKED)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.bg || '#c5cedb')}), lv.PART.MAIN)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.ic || '#2563eb')}), lv.PART.INDICATOR | lv.STATE.CHECKED)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.kc || '#ffffff')}), lv.PART.KNOB)`);
+        if (node.bw) {
+          L(`${name}.set_style_border_width(${node.bw}, lv.PART.MAIN)`);
+          L(`${name}.set_style_border_color(lv.color_hex(${hx(node.bc || '#000000')}), lv.PART.MAIN)`);
+        }
+        if ((node.op ?? 100) < 100) L(`${name}.set_style_opa(${Math.round((node.op ?? 100) * 2.55)}, 0)`);
+      } else if (node.t === 'checkbox') {
+        L(`${name} = lv.checkbox(scr)`);
+        L(`${name}.set_pos(${node.x}, ${node.y})`);
+        L(`${name}.set_text(${J(node.text || 'Checkbox')})`);
+        if (node.chk) L(`${name}.add_state(lv.STATE.CHECKED)`);
+        L(`${name}.set_style_text_color(lv.color_hex(${hx(node.tc || '#18202b')}), 0)`);
+        L(`${name}.set_style_text_font(lv.font_montserrat_${fnt(node.fs || 14)}, 0)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.ic || '#2563eb')}), lv.PART.INDICATOR | lv.STATE.CHECKED)`);
+        L(`${name}.set_style_border_color(lv.color_hex(${hx(node.ic || '#2563eb')}), lv.PART.INDICATOR | lv.STATE.CHECKED)`);
+        if ((node.op ?? 100) < 100) L(`${name}.set_style_opa(${Math.round((node.op ?? 100) * 2.55)}, 0)`);
+      } else if (node.t === 'bar') {
+        L(`${name} = lv.bar(scr)`);
+        L(`${name}.set_pos(${node.x}, ${node.y})`);
+        L(`${name}.set_size(${node.w}, ${node.h})`);
+        L(`${name}.set_range(${node.min ?? 0}, ${node.max ?? 100})`);
+        L(`${name}.set_value(${node.val ?? 0}, False)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.bg || '#d7dde6')}), lv.PART.MAIN)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.ic || '#2563eb')}), lv.PART.INDICATOR)`);
+        L(`${name}.set_style_radius(${node.r ?? 8}, lv.PART.MAIN)`);
+        L(`${name}.set_style_radius(${node.r ?? 8}, lv.PART.INDICATOR)`);
+        if (node.bw) {
+          L(`${name}.set_style_border_width(${node.bw}, lv.PART.MAIN)`);
+          L(`${name}.set_style_border_color(lv.color_hex(${hx(node.bc || '#000000')}), lv.PART.MAIN)`);
+        }
+        if ((node.op ?? 100) < 100) L(`${name}.set_style_opa(${Math.round((node.op ?? 100) * 2.55)}, 0)`);
+      } else if (node.t === 'arc') {
+        L(`${name} = lv.arc(scr)`);
+        L(`${name}.set_pos(${node.x}, ${node.y})`);
+        L(`${name}.set_size(${node.w}, ${node.h})`);
+        L(`${name}.set_range(${node.min ?? 0}, ${node.max ?? 100})`);
+        L(`${name}.set_value(${node.val ?? 0})`);
+        L(`${name}.set_bg_angles(0, ${node.aa ?? 270})`);
+        L(`${name}.set_rotation(${node.rot ?? 135})`);
+        L(`${name}.set_style_arc_color(lv.color_hex(${hx(node.bg || '#d7dde6')}), lv.PART.MAIN)`);
+        L(`${name}.set_style_arc_color(lv.color_hex(${hx(node.ic || '#2563eb')}), lv.PART.INDICATOR)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.kc || '#ffffff')}), lv.PART.KNOB)`);
+        if (node.bw) {
+          L(`${name}.set_style_arc_width(${Math.max(2, node.bw * 2)}, lv.PART.MAIN)`);
+          L(`${name}.set_style_arc_width(${Math.max(2, node.bw * 2)}, lv.PART.INDICATOR)`);
+        }
+        if ((node.op ?? 100) < 100) L(`${name}.set_style_opa(${Math.round((node.op ?? 100) * 2.55)}, 0)`);
+      } else if (node.t === 'spinner') {
+        L(`${name} = lv.spinner(scr)`);
+        L(`${name}.set_pos(${node.x}, ${node.y})`);
+        L(`${name}.set_size(${node.w}, ${node.h})`);
+        L(`${name}.set_anim_params(${node.st ?? 1000}, ${node.aa ?? 90})`);
+        L(`${name}.set_style_arc_color(lv.color_hex(${hx(node.bg || '#d7dde6')}), lv.PART.MAIN)`);
+        L(`${name}.set_style_arc_color(lv.color_hex(${hx(node.ic || '#2563eb')}), lv.PART.INDICATOR)`);
+        if ((node.op ?? 100) < 100) L(`${name}.set_style_opa(${Math.round((node.op ?? 100) * 2.55)}, 0)`);
+      } else if (node.t === 'dropdown') {
+        L(`${name} = lv.dropdown(scr)`);
+        L(`${name}.set_pos(${node.x}, ${node.y})`);
+        L(`${name}.set_size(${node.w}, ${node.h})`);
+        L(`${name}.set_options(${J(String(node.opts || 'Option 1\\nOption 2').replace(/\\n/g, '\n'))})`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.bg || '#1e293b')}), 0)`);
+        L(`${name}.set_style_text_color(lv.color_hex(${hx(node.tc || '#ffffff')}), 0)`);
+      } else if (node.t === 'roller') {
+        L(`${name} = lv.roller(scr)`);
+        L(`${name}.set_pos(${node.x}, ${node.y})`);
+        L(`${name}.set_size(${node.w}, ${node.h})`);
+        L(`${name}.set_options(${J(String(node.opts || 'Jan\\nFeb\\nMar').replace(/\\n/g, '\n'))}, lv.roller.MODE.NORMAL)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.bg || '#1e293b')}), lv.PART.MAIN)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.ic || '#2563eb')}), lv.PART.SELECTED)`);
+        L(`${name}.set_style_text_color(lv.color_hex(${hx(node.tc || '#ffffff')}), 0)`);
+      } else if (node.t === 'textarea') {
+        L(`${name} = lv.textarea(scr)`);
+        L(`${name}.set_pos(${node.x}, ${node.y})`);
+        L(`${name}.set_size(${node.w}, ${node.h})`);
+        L(`${name}.set_text(${J(node.text || '')})`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.bg || '#0f172a')}), 0)`);
+        L(`${name}.set_style_text_color(lv.color_hex(${hx(node.tc || '#e2e8f0')}), 0)`);
+      } else if (node.t === 'chart') {
+        L(`${name} = lv.chart(scr)`);
+        L(`${name}.set_pos(${node.x}, ${node.y})`);
+        L(`${name}.set_size(${node.w}, ${node.h})`);
+        L(`${name}.set_type(lv.chart.TYPE.LINE)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.bg || '#0f172a')}), 0)`);
+        L(`${name}_ser = ${name}.add_series(lv.color_hex(${hx(node.ic || '#38bdf8')}), lv.chart.AXIS.PRIMARY_Y)`);
+        L(`${name}.set_next_value(${name}_ser, 30)`);
+        L(`${name}.set_next_value(${name}_ser, 65)`);
+        L(`${name}.set_next_value(${name}_ser, 45)`);
+      } else if (node.t === 'line') {
+        L(`${name} = lv.obj(scr)`);
+        L(`${name}.set_pos(${node.x}, ${node.y})`);
+        L(`${name}.set_size(${node.w}, ${node.h})`);
+        L(`${name}.remove_flag(lv.obj.FLAG.SCROLLABLE)`);
+        L(`${name}.set_style_bg_color(lv.color_hex(${hx(node.bg || '#38bdf8')}), 0)`);
+        L(`${name}.set_style_bg_opa(255, 0)`);
+        L(`${name}.set_style_border_width(0, 0)`);
       } else {
         L(`${name} = lv.obj(scr)`);
         L(`${name}.set_pos(${node.x}, ${node.y})`);
@@ -168,7 +287,6 @@ const PythonCodegen = (() => {
         L(`${name}.remove_flag(lv.obj.FLAG.SCROLLABLE)`);
         L(`${name}.set_style_pad_all(0, 0)`);
         style(name, node);
-        if (node.ig) L(`${name}.remove_flag(lv.obj.FLAG.CLICKABLE)`);
         if (node.t === 'button') {
           L(`${name}t = lv.label(${name})`);
           text(name + 't', node);
@@ -177,6 +295,13 @@ const PythonCodegen = (() => {
       }
 
       L(`ids[${J(node.name)}] = ${name}`);
+      const exists = !(node.t === 'image' && !node.im);
+      if (exists && node.hid) L(`${name}.add_flag(lv.obj.FLAG.HIDDEN)`);
+      if (exists && node.ig) L(`${name}.remove_flag(lv.obj.FLAG.CLICKABLE)`);
+      if (node.t === 'label' && (node.tsx || node.tsy)) {
+        if (node.hid) L(`${name}_shadow.add_flag(lv.obj.FLAG.HIDDEN)`);
+        if (node.ig) L(`${name}_shadow.remove_flag(lv.obj.FLAG.CLICKABLE)`);
+      }
       if (node.anim) L(`# anim: ${node.anim} -> ${name}`);
     });
 
@@ -198,7 +323,7 @@ const PythonCodegen = (() => {
       S.scr = page.scr;
       S.nodes = page.nodes;
       screens['scr_' + State.data.PN + '.py'] = [
-        `"""Screen: ${State.data.PN} (generated by CYD Studio, safe to edit by hand)."""`,
+        `"""Screen: ${State.data.PN} - generated by CYD Studio. Edit app.py for logic; this file is regenerated on export."""`,
         'import lvgl as lv',
         'import ui',
         'from fx import play, idle, unlock, call',
@@ -216,21 +341,33 @@ const PythonCodegen = (() => {
       'ui.py': Templates.UI.replace('%NAMES%', J(names)).replace('%FIRST%', names[0]),
       'fx.py': Templates.FX,
       'media.py': Templates.MEDIA,
+      'ib.py': Templates.IB,
+      ...(typeof IBModel !== 'undefined' ? { 'ib_wire.py': IBModel.generateWire() } : {}),
       ...screens
     };
   };
 
-  /** All deployable files, including image assets and board configuration. */
+  /** All deployable files, including image assets, user files, and board configuration. */
   const projectFiles = () => {
     State.flush();
+    if (typeof AppCode !== 'undefined' && AppCode.saveCurrent) AppCode.saveCurrent();
+    const allUser = (typeof AppCode !== 'undefined' && AppCode.allFiles) ? AppCode.allFiles() : {};
+    const appPy = allUser['app.py'] ?? (Utils.$('#app') ? Utils.$('#app').value : '');
     const files = [
       ...Object.entries(generateFiles()),
-      ['app.py', Utils.$('#app').value],
+      ['app.py', appPy],
       ['main.py', Templates.MAIN],
       ['lv_config.py', Board.generate()]
     ];
+    for (const [name, content] of Object.entries(allUser)) {
+      if (name === 'app.py' || typeof content !== 'string') continue;
+      if (!/^[A-Za-z0-9_./-]+\.py$/.test(name)) continue;
+      if (files.some(([n]) => n === name)) continue;
+      files.push([name, content]);
+    }
 
     const assets = [];
+    const W = State.screenW(), H = State.screenH();
     State.data.S.pages.forEach((page) => {
       const screen = pid(page.name);
       const add = (key, id, w, h, fit, ds) => {
@@ -239,7 +376,7 @@ const PythonCodegen = (() => {
           Math.max(1, Math.floor(h / ds)), fit);
         assets.push(`#${key}\n` + data.match(/.{1,4096}/g).map((chunk) => '#' + chunk).join('\n') + '\n#=');
       };
-      add(screen + '_bg', page.scr.im, 240, 320, page.scr.fit, page.scr.ds || 2);
+      add(screen + '_bg', page.scr.im, W, H, page.scr.fit, page.scr.ds || 2);
       page.nodes.forEach((node) => {
         if (node.t === 'image') {
           add(screen + '_' + pid(node.name), node.im, node.w, node.h, node.fit, node.ds || 1);

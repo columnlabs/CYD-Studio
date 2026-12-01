@@ -7,11 +7,17 @@ const Board = (() => {
   };
 
   const generate = () => {
-    const controller = settings.ctrl;
+    const sb = typeof State !== 'undefined' && State.data.S?.board;
+    const controller = sb?.profile?.includes('2USB') || sb?.profile?.includes('032C') ? 'st7789' : settings.ctrl;
+    const pins = sb?.pins || {};
+    const mosi = pins.tft_mosi ?? 13, miso = pins.tft_miso ?? 12, sck = pins.tft_sck ?? 14;
+    const cs = pins.tft_cs ?? 15, dc = pins.tft_dc ?? 2, bl = pins.tft_bl ?? 21, tcs = pins.touch_cs ?? 33;
     const className = controller === 'st7789' ? 'ST7789' : 'ILI9341';
     const calibration = settings.cal
       ? 'indev.calibrate()\nindev._cal.save()'
       : 'if not indev.is_calibrated:\n    indev.calibrate()\n    indev._cal.save()';
+    const W = (typeof State !== 'undefined' && State.screenW) ? State.screenW() : 320;
+    const H = (typeof State !== 'undefined' && State.screenH) ? State.screenH() : 240;
 
     return `from micropython import const
 import lvgl as lv
@@ -22,22 +28,22 @@ import xpt2046
 import touch_cal_data
 import task_handler
 
-DISPLAY_WIDTH = const(240)
-DISPLAY_HEIGHT = const(320)
+DISPLAY_WIDTH = const(${W})
+DISPLAY_HEIGHT = const(${H})
 _DISPLAY_ROT = const(${settings.rot})
 _DISPLAY_BGR = const(${settings.bgr})
 _DISPLAY_RGB565_BYTE_SWAP = const(${settings.swap})
 
-spi_bus = machine.SPI.Bus(host=1, mosi=13, miso=12, sck=14)
+spi_bus = machine.SPI.Bus(host=1, mosi=${mosi}, miso=${miso}, sck=${sck})
 indev_bus = machine.SPI.Bus(host=2, mosi=32, miso=39, sck=25)
-indev_device = machine.SPI.Device(spi_bus=indev_bus, freq=2000000, cs=33)
-display_bus = lcd_bus.SPIBus(spi_bus=spi_bus, freq=24000000, dc=2, cs=15)
+indev_device = machine.SPI.Device(spi_bus=indev_bus, freq=2000000, cs=${tcs})
+display_bus = lcd_bus.SPIBus(spi_bus=spi_bus, freq=24000000, dc=${dc}, cs=${cs})
 
 display = ${controller}.${className}(
     data_bus=display_bus,
     display_width=DISPLAY_WIDTH,
     display_height=DISPLAY_HEIGHT,
-    backlight_pin=21,
+    backlight_pin=${bl},
     backlight_on_state=${controller}.STATE_PWM,
     color_space=lv.COLOR_FORMAT.RGB565,
     color_byte_order=${controller}.BYTE_ORDER_BGR if _DISPLAY_BGR else ${controller}.BYTE_ORDER_RGB,

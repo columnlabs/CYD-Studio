@@ -16,6 +16,7 @@ const Images = (() => {
   };
 
   const save = () => {
+    if (typeof Projects !== 'undefined' && Projects.currentId) { Projects.autosave(); return; }
     try { localStorage.setItem('cyd-img', JSON.stringify(store)); } catch { /* quota */ }
   };
 
@@ -46,8 +47,8 @@ const Images = (() => {
 
   /** Export one image as raw RGB565 bytes (used by the host's download API). */
   const download565 = async (node, fullScreen) => {
-    const w = fullScreen ? 240 : node.w;
-    const h = fullScreen ? 320 : node.h;
+    const w = fullScreen ? State.screenW() : node.w;
+    const h = fullScreen ? State.screenH() : node.h;
     const image = loaded[node.im];
     if (!image) return Utils.flash('Add an image first');
 
