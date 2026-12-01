@@ -1,18 +1,33 @@
 /** Board-specific lv_config.py settings and their editor. */
 const Board = (() => {
-  const settings = { ctrl: 'ili9341', rot: '0x80', bgr: 1, swap: 1, cal: 0 };
+  const settings = { ctrl: 'ili9341', override: 0, rot: '0x80', bgr: 1, swap: 1, cal: 0 };
 
   const init = () => {
     try { Object.assign(settings, JSON.parse(localStorage.getItem('cyd-board'))); } catch { /* ignore */ }
   };
 
+  /** Board profile owns the display driver until the user picks one by hand. */
+  const effectiveController = () => {
+    if (settings.override) return settings.ctrl;
+    const profile = State?.data?.S?.board?.profile;
+    const prof = profile && typeof Hardware !== 'undefined' && Hardware.profileById
+      ? Hardware.profileById(profile)
+      : null;
+    return prof?.ctrl || settings.ctrl;
+  };
+
   const generate = () => {
     const sb = typeof State !== 'undefined' && State.data.S?.board;
-    const controller = sb?.profile?.includes('2USB') || sb?.profile?.includes('032C') ? 'st7789' : settings.ctrl;
+    const controller = effectiveController();
     const pins = sb?.pins || {};
     const mosi = pins.tft_mosi ?? 13, miso = pins.tft_miso ?? 12, sck = pins.tft_sck ?? 14;
     const cs = pins.tft_cs ?? 15, dc = pins.tft_dc ?? 2, bl = pins.tft_bl ?? 21, tcs = pins.touch_cs ?? 33;
     const className = controller === 'st7789' ? 'ST7789' : 'ILI9341';
+    // The ST7789 driver ships its own orientation table (MX/MV/MY/rotated); overriding it
+    // with the ILI9341 values leaves the panel mirrored or garbled.
+    const orientation = controller === 'st7789'
+      ? ''
+      : `display._ORIENTATION_TABLE = (_DISPLAY_ROT, 0x0, 0x0, 0x0)\n`;
     const calibration = settings.cal
       ? 'indev.calibrate()\nindev._cal.save()'
       : 'if not indev.is_calibrated:\n    indev.calibrate()\n    indev._cal.save()';
@@ -49,8 +64,7 @@ display = ${controller}.${className}(
     color_byte_order=${controller}.BYTE_ORDER_BGR if _DISPLAY_BGR else ${controller}.BYTE_ORDER_RGB,
     rgb565_byte_swap=_DISPLAY_RGB565_BYTE_SWAP
 )
-display._ORIENTATION_TABLE = (_DISPLAY_ROT, 0x0, 0x0, 0x0)
-display.set_rotation(lv.DISPLAY_ROTATION._0)
+${orientation}display.set_rotation(lv.DISPLAY_ROTATION._0)
 display.set_power(True)
 display.init(1)
 display.set_backlight(100)
@@ -73,6 +87,7 @@ task_handler.TaskHandler()
 
       controls.onchange = () => {
         settings.ctrl = Utils.$('#bc2').value;
+        settings.override = 1;
         settings.rot = Utils.$('#br').value;
         settings.bgr = +Utils.$('#bb').checked;
         settings.swap = +Utils.$('#bs').checked;
@@ -82,7 +97,7 @@ task_handler.TaskHandler()
       };
     }
 
-    Utils.$('#bc2').value = settings.ctrl;
+    Utils.$('#bc2').value = effectiveController();
     Utils.$('#br').value = settings.rot;
     Utils.$('#bb').checked = !!settings.bgr;
     Utils.$('#bs').checked = !!settings.swap;

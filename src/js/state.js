@@ -251,7 +251,7 @@ const State = (() => {
 
   /** Fill in fields added by later versions of the app. */
   const defaultBoard = () => ({
-    profile: 'esp32-2432s028r', controller: 'ili9341', rot: '0x80', bgr: 1, swap: 1,
+    profile: 'ESP32-2432S028R', controller: 'ili9341', rot: '0x80', bgr: 1, swap: 1,
     touch: 'resistive', backlightPin: 21, calibration: false,
     width: 320, height: 240, peripherals: [], pins: {}
   });
@@ -486,7 +486,7 @@ const State = (() => {
   return {
     SCHEMA, data, DEFAULTS, FIELDS, PRESETS, DEPTH, TEXT_DEPTH,
     get, current, byName, mk, effects, background, rangeFor, applyDepth,
-    screenW, screenH, isLandscape, setOrientation, toggleOrientation, createDefault,
+    screenW, screenH, isLandscape, setOrientation, toggleOrientation, createDefault, defaultBoard,
     init, normalize, migrate, commit, load, undo, redo, select, add, duplicate, remove, moveLayer, align, flush,
 
   };

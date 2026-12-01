@@ -9,6 +9,16 @@ const Hardware = (() => {
       name: 'CYD 2.8" (ESP32-2432S028R)',
       res: '320×240',
       display: 'ILI9341 (SPI)',
+      ctrl: 'ili9341',
+      touch: 'XPT2046 (Resistive SPI)',
+      pins: { tft_mosi: 13, tft_miso: 12, tft_sck: 14, tft_cs: 15, tft_dc: 2, tft_bl: 21, touch_cs: 33, touch_irq: 36, rgb_r: 4, rgb_g: 16, rgb_b: 17, ldr: 34, speaker: 26, sd_cs: 5 }
+    },
+    {
+      id: 'ESP32-2432S028',
+      name: 'CYD 2.8" (ESP32-2432S028, ST7789)',
+      res: '320×240',
+      display: 'ST7789 (SPI)',
+      ctrl: 'st7789',
       touch: 'XPT2046 (Resistive SPI)',
       pins: { tft_mosi: 13, tft_miso: 12, tft_sck: 14, tft_cs: 15, tft_dc: 2, tft_bl: 21, touch_cs: 33, touch_irq: 36, rgb_r: 4, rgb_g: 16, rgb_b: 17, ldr: 34, speaker: 26, sd_cs: 5 }
     },
@@ -17,6 +27,7 @@ const Hardware = (() => {
       name: 'CYD 2.8" Dual-USB (ST7789)',
       res: '320×240',
       display: 'ST7789 (SPI)',
+      ctrl: 'st7789',
       touch: 'XPT2046 (Resistive SPI)',
       pins: { tft_mosi: 13, tft_miso: 12, tft_sck: 14, tft_cs: 15, tft_dc: 2, tft_bl: 21, touch_cs: 33, touch_irq: 36, rgb_r: 4, rgb_g: 16, rgb_b: 17, ldr: 34, speaker: 26, sd_cs: 5 }
     },
@@ -25,6 +36,7 @@ const Hardware = (() => {
       name: 'CYD 3.2" Capacitive',
       res: '320×240',
       display: 'ST7789 (SPI)',
+      ctrl: 'st7789',
       touch: 'GT911 (I2C)',
       pins: { tft_mosi: 13, tft_miso: 12, tft_sck: 14, tft_cs: 15, tft_dc: 2, tft_bl: 27, touch_sda: 33, touch_scl: 32, rgb_r: 4, rgb_g: 16, rgb_b: 17, sd_cs: 5 }
     },
@@ -33,6 +45,7 @@ const Hardware = (() => {
       name: 'Custom ESP32 Board',
       res: '320×240',
       display: 'ILI9341 (SPI)',
+      ctrl: 'ili9341',
       touch: 'XPT2046',
       pins: { tft_mosi: 23, tft_miso: 19, tft_sck: 18, tft_cs: 5, tft_dc: 16, tft_bl: 4 }
     }
@@ -65,12 +78,14 @@ const Hardware = (() => {
     return conflicts;
   };
 
+  const profileById = (id) => PROFILES.find((p) => p.id.toLowerCase() === String(id || '').toLowerCase());
+
   const renderBoards = () => {
     const host = Utils.$('#board-list');
     if (!host) return;
     const board = ensureBoard();
     host.innerHTML = PROFILES.map((p) => `
-      <button class="${board.profile === p.id ? ' on' : ''}" data-board-id="${esc(p.id)}">
+      <button class="${String(board.profile).toLowerCase() === p.id.toLowerCase() ? ' on' : ''}" data-board-id="${esc(p.id)}">
         <b>${esc(p.name)}</b>
         <small>${esc(p.res)} · ${esc(p.display)}</small>
         <small>${esc(p.touch)}</small>
@@ -216,5 +231,5 @@ const Hardware = (() => {
     bound = true;
   };
 
-  return { init, render };
+  return { PROFILES, profileById, init, render };
 })();
