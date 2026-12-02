@@ -66,7 +66,7 @@ class MainController(Controller):
         self._render()
         if self.count is not None:
             self.count.animate(x=self.count.x + 3, ms=70)
-            self.count.after(70, lambda: self.count.animate(x=self.count.x - 3, ms=70))
+            self.after(70, lambda: self.count.animate(x=self.count.x - 3, ms=70))
 
     @action
     def reset(self, sender=None):
