@@ -30,12 +30,14 @@ const Projects = (() => {
   const newestData = async (id, local) => {
     if (typeof Store === 'undefined' || !Store.getProject) return local;
     const stored = await Store.getProject(id);
-    // Only compare stamped copies: a legacy localStorage record has no savedAt
-    // and must not lose to an older migrated IndexedDB copy.
-    if (stored && (!local || (typeof local.savedAt === 'number' && (stored.savedAt || 0) > local.savedAt))) {
-      return stored;
-    }
-    return local;
+    if (!stored) return local;
+    if (!local) return stored;
+    // A stamped copy always wins over an unstamped legacy cache. Once both are
+    // stamped, compare timestamps: localStorage can be stale after a quota
+    // failure, while IndexedDB still has the edit.
+    const localStamp = typeof local.savedAt === 'number' ? local.savedAt : -1;
+    const storedStamp = typeof stored.savedAt === 'number' ? stored.savedAt : -1;
+    return storedStamp > localStamp ? stored : local;
   };
 
   const projectName = (S) => {
