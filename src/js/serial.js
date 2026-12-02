@@ -145,7 +145,7 @@ const Serial = (() => {
     await exec('f.close()');
   };
 
-  const deploy = async (force = false) => {
+  const deploy = async (force = false, options = {}) => {
     try {
       await connect();
       Utils.st('connecting');
@@ -166,8 +166,13 @@ const Serial = (() => {
       }
       await transmit('\x02');
       await Utils.sleep(150);
-      await transmit('\x04');
-      Utils.st(`deployed ${uploaded} file(s), skipped ${skipped} unchanged`);
+      if (options.reboot === false) {
+        // Leave the board in the normal REPL; the caller decides how to restart it.
+        Utils.st(`synced ${uploaded} file(s), skipped ${skipped} unchanged`);
+      } else {
+        await transmit('\x04');
+        Utils.st(`deployed ${uploaded} file(s), skipped ${skipped} unchanged`);
+      }
     } catch (error) {
       Utils.st(error.message || String(error));
     }
@@ -194,7 +199,7 @@ const Serial = (() => {
     Utils.$('#cn') && (Utils.$('#cn').onclick = () =>
       connect().then(() => { Utils.st('connected'); fit(); term && term.focus(); }).catch((error) => Utils.st(error.message || String(error))));
     Utils.$('#rs') && (Utils.$('#rs').onclick = async () => {
-      try { await connect(); await transmit('\x03\x04'); }
+      try { await hardReset(); }
       catch (error) { Utils.st(error.message || String(error)); }
     });
     Utils.$('#ir') && (Utils.$('#ir').onclick = async () => {
@@ -220,11 +225,23 @@ const Serial = (() => {
     }
   };
 
-  /** Soft-reset the board so freshly deployed files are executed. */
-  const reboot = async () => {
+  /** Reset the board so freshly deployed files are executed (hard machine.reset). */
+  const reboot = async () => hardReset();
+
+  /**
+   * Hard-reset the board with machine.reset(). A full MCU reset clears the SPI
+   * bus and every peripheral's state, so a freshly synced project starts from a
+   * clean slate instead of inheriting a half-initialised bus (which can raise
+   * "invalid conversion to int" style errors while the panel is re-probed).
+   */
+  const hardReset = async () => {
     await connect();
-    await transmit('\x03\x04');
+    await transmit('\x03');
+    await Utils.sleep(80);
+    // The REPL submits on carriage return; a bare \n is swallowed and the
+    // statements would concatenate without ever running.
+    await transmit('import machine; machine.reset()\r');
   };
 
-  return { init, connect, deploy, reboot, fit, ensureTerm, showConsole, listDeviceFiles, buffer: () => buffer, get connected() { return !!port; } };
+  return { init, connect, deploy, reboot, hardReset, fit, ensureTerm, showConsole, listDeviceFiles, buffer: () => buffer, get connected() { return !!port; } };
 })();

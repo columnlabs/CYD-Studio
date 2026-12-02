@@ -1,7 +1,7 @@
 /**
  * Problems + one-click Run: validate the Interface Builder model, regenerate
- * the wiring/screens, deploy incrementally over Web Serial, soft-reboot, and
- * turn device tracebacks into clickable `ctl_*.py:line` links.
+ * the wiring/screens, deploy incrementally over Web Serial, hard-reset with
+ * machine.reset(), and turn device tracebacks into clickable `ctl_*.py:line` links.
  */
 const IBRunner = (() => {
   let busy = false;
@@ -98,9 +98,9 @@ const IBRunner = (() => {
       }
 
       status('Deploying over Web Serial (incremental)…');
-      await Serial.deploy();
-      status('Soft-reboot…');
-      await Serial.reboot();
+      await Serial.deploy(false, { reboot: false });
+      status('Resetting board (machine.reset)…');
+      await Serial.hardReset();
       await Utils.sleep(1200);
       status('<span class="ok">Running</span> — watch the console for output.');
       renderTracebacks();

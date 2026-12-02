@@ -359,6 +359,20 @@ const PythonCodegen = (() => {
       ['main.py', Templates.MAIN],
       ['lv_config.py', Board.generate()]
     ];
+    // The lvgl_micropython firmware freezes ili9341 but not always st7789; ship the
+    // matching display driver so `import st7789` in lv_config.py resolves on the board.
+    const controller = typeof Board !== 'undefined' && Board.effectiveController
+      ? Board.effectiveController()
+      : 'ili9341';
+    if (controller === 'st7789' && Templates.ST7789) {
+      files.push(['st7789.py', Templates.ST7789]);
+      // display.init(1) makes the frozen framework import _st7789_init_type1;
+      // ship the init sequence under both names so init() and init(1) resolve.
+      if (Templates.ST7789_INIT) {
+        files.push(['_st7789_init_type1.py', Templates.ST7789_INIT]);
+        files.push(['_st7789_init.py', Templates.ST7789_INIT]);
+      }
+    }
     for (const [name, content] of Object.entries(allUser)) {
       if (name === 'app.py' || typeof content !== 'string') continue;
       if (!/^[A-Za-z0-9_./-]+\.py$/.test(name)) continue;

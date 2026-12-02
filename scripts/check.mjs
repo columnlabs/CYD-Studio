@@ -73,6 +73,17 @@ if (!html.includes('recoverList')) {
   problems.push('project list must recover orphaned cyd-project records');
 }
 
+// Board files that are not part of the frozen framework must be deployed too.
+if (!html.includes("files.push(['st7789.py'")) {
+  problems.push('deployment must ship st7789.py when the board uses ST7789');
+}
+if (!html.includes("'_st7789_init_type1.py'")) {
+  problems.push('deployment must ship the ST7789 init module used by display.init(1)');
+}
+if (!html.includes('Serial.hardReset')) {
+  problems.push('IB Run must hard-reset the board after deploying');
+}
+
 if (!html.includes('<style>')) problems.push('missing inlined stylesheet');
 
 if (problems.length) {
