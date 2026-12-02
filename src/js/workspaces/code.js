@@ -318,15 +318,20 @@ const CodeWorkspace = (() => {
     const state = buildEditorState(path, rec.content || '', rec.readonly, isPrimary);
     if (!state) return;
     const existing = isPrimary ? primaryView : secondaryView;
+    let view;
     if (existing) {
       syncingDoc = true;
       existing.setState(state);
       syncingDoc = false;
+      view = existing;
     } else {
-      const view = new CM.EditorView({ state, parent: hostEl });
+      view = new CM.EditorView({ state, parent: hostEl });
       if (isPrimary) primaryView = view;
       else secondaryView = view;
     }
+    // A CodeMirror mounted while its workspace is still hidden measures 0×0 and
+    // paints nothing until a later remeasure; force one once layout has settled.
+    requestAnimationFrame(() => { try { view.requestMeasure(); } catch { /* ignore */ } });
   };
 
   const updateBreadcrumbs = (state) => {
@@ -609,6 +614,19 @@ const CodeWorkspace = (() => {
   const init = () => {
     if (bound) return;
     bound = true;
+
+    // The editor may be mounted while #editor is still hidden (persisted Code
+    // workspace on startup); remeasure once the shell becomes visible.
+    const remeasure = () => requestAnimationFrame(() => {
+      try { primaryView && primaryView.requestMeasure(); } catch { /* ignore */ }
+      try { secondaryView && secondaryView.requestMeasure(); } catch { /* ignore */ }
+    });
+    const editorShell = Utils.$('#editor');
+    if (editorShell && typeof MutationObserver !== 'undefined') {
+      new MutationObserver(() => { if (!editorShell.hidden) remeasure(); })
+        .observe(editorShell, { attributes: true, attributeFilter: ['hidden'] });
+    }
+    window.addEventListener('cyd:resize', remeasure);
 
     Utils.$('#file-new')?.addEventListener('click', () => {
       const name = prompt('New file name (e.g. helpers.py)', '');
