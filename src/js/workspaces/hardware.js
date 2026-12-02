@@ -96,6 +96,13 @@ const Hardware = (() => {
         if (!prof) return;
         board.profile = prof.id;
         board.pins = { ...prof.pins };
+        // A manual controller choice in the old Board panel must not keep
+        // overriding the profile the user just selected (e.g. ST7789 vs ILI9341).
+        if (typeof Board !== 'undefined' && Board.settings) {
+          Board.settings.override = 0;
+          Board.settings.ctrl = prof.ctrl;
+          try { localStorage.setItem('cyd-board', JSON.stringify(Board.settings)); } catch { /* ignore */ }
+        }
         if (typeof Status !== 'undefined') Status.setBoard(prof.id);
         State.commit();
         render();

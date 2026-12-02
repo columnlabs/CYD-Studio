@@ -35,6 +35,7 @@ const ProjectPanel = (() => {
         </label>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
+        <button id="proj-save-now" class="btn pri">Save now</button>
         <button id="proj-export-cyd" class="btn">Export .cyd</button>
         <button id="proj-export-zip" class="btn">Export .zip</button>
         <button id="proj-open-folder" class="btn">Open folder</button>
@@ -54,6 +55,13 @@ const ProjectPanel = (() => {
     if (orientSel) {
       orientSel.onchange = () => State.setOrientation(orientSel.value);
     }
+    Utils.$('#proj-save-now')?.addEventListener('click', () => {
+      if (typeof Projects === 'undefined') return;
+      if (!Projects.currentId) { Utils.st('Open a project to save'); return; }
+      const ok = Projects.saveCurrent(true);
+      Utils.st(ok ? 'Project saved' : 'Local storage full — saved to IndexedDB');
+      renderSummary();
+    });
     Utils.$('#proj-export-cyd')?.addEventListener('click', () => Utils.$('#expcyd')?.click());
     Utils.$('#proj-export-zip')?.addEventListener('click', () => Utils.$('#zp')?.click());
     Utils.$('#proj-open-folder')?.addEventListener('click', () => typeof FS !== 'undefined' && FS.openFolder());

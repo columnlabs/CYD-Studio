@@ -51,6 +51,9 @@ Progress is tracked in `docs/ROADMAP.md`.
   `const Foo = (() => { ... return { ... }; })();`. There are no imports/exports.
 - Cross-module calls happen at runtime through globals. Optional features are guarded with
   `typeof X !== 'undefined'`; new workspace modules should follow that pattern.
+- Top-level `const Foo` bindings are **not** `window.Foo` properties. Never resolve modules
+  with `window[name]` (that is why workspace dispatch must keep its explicit `MODULES`
+  resolver). Direct `typeof Foo !== 'undefined'` guards are correct.
 - Register initialisation in `src/js/main.js` in dependency order.
 - Critical template element IDs are asserted in `scripts/check.mjs`; add new IDs there when
   they are part of the shell contract.
@@ -78,6 +81,11 @@ Progress is tracked in `docs/ROADMAP.md`.
 - Generated Python contract: `main.py`, `lv_config.py`, `ui.py`, `fx.py`, `media.py`,
   `scr_<name>.py`, `assets.py`, `app.py`. `codegen/python-generator.js` generates Python; it is
   not imported by Python.
+- Display bring-up is fragile: `lv_config.py` owns the only LVGL tick
+  (`task_handler.TaskHandler()`), so `main.py` must never start `lv_utils.event_loop`.
+  Keep `display.init(1)` before rotation/power/backlight, and keep ST7789 `SLPOUT`
+  before `DISPON`. Hardware profile selection must clear the legacy `cyd-board`
+  controller override so an ST7789 profile really generates `st7789.py`.
 - `scr_*.py` and `assets.py` are regenerated. `app.py` and extra user `.py` files are
   user-owned and must never be overwritten.
 - The Interface Builder adds `ib.py`, `ib_wire.py` and one hand-written, never-overwritten
@@ -85,6 +93,8 @@ Progress is tracked in `docs/ROADMAP.md`.
   are user-owned. There is no compiled logic file: the old node/graph `LogicCompiler`,
   `logic_gen.py` and `S.logic` were removed. Generated code must never be injected into
   `app.py` or into `ctl_*.py`.
+- MicroPython function objects have no `__dict__`: never attach markers such as
+  `fn._ib_action` to them. `@action` keeps its registry in `_ACTIONS` inside `ib.py`.
 
 ## Shell / workspaces
 

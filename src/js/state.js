@@ -377,6 +377,9 @@ const State = (() => {
       if (typeof Store !== 'undefined' && typeof Projects !== 'undefined' && Projects.currentId && Projects.captureProject) {
         Store.setDraft(Projects.currentId, Projects.captureProject());
       }
+      // Views normally autosave from Canvas.render; this catches model edits
+      // made by panels that only call commit().
+      if (typeof Projects !== 'undefined' && Projects.scheduleAutosave) Projects.scheduleAutosave();
     }
   };
 

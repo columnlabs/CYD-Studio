@@ -64,9 +64,9 @@ display = ${controller}.${className}(
     color_byte_order=${controller}.BYTE_ORDER_BGR if _DISPLAY_BGR else ${controller}.BYTE_ORDER_RGB,
     rgb565_byte_swap=_DISPLAY_RGB565_BYTE_SWAP
 )
+display.init(1)
 ${orientation}display.set_rotation(lv.DISPLAY_ROTATION._0)
 display.set_power(True)
-display.init(1)
 display.set_backlight(100)
 
 indev = xpt2046.XPT2046(device=indev_device)
@@ -105,5 +105,5 @@ task_handler.TaskHandler()
     Utils.$('#cfgp').textContent = generate();
   };
 
-  return { settings, init, generate, render };
+  return { settings, init, generate, render, effectiveController };
 })();

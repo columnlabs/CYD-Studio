@@ -189,10 +189,12 @@ const Store = (() => {
     return drafts.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))[0] || null;
   };
 
-  const recoveryFor = async (id) => {
+  const recoveryFor = async (id, savedAt) => {
     const [draft, project] = await Promise.all([getDraft(id), getProject(id)]);
     if (!draft) return null;
-    const projectSaved = project?.savedAt || 0;
+    // Compare against the copy the caller actually loaded; localStorage may be
+    // newer than the IndexedDB project record.
+    const projectSaved = Number(savedAt) || project?.savedAt || 0;
     return (draft.savedAt || 0) > projectSaved + 1200 ? draft : null;
   };
 

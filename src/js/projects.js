@@ -19,7 +19,8 @@ const Projects = (() => {
     } catch { return fallback; }
   };
   const writeJSON = (key, value) => {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* quota */ }
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch { return false; }
   };
 
   const saveList = () => writeJSON(LIST_KEY, list);
@@ -27,7 +28,7 @@ const Projects = (() => {
 
   const projectName = (S) => {
     const page = S?.pages?.[S.cur] || S?.pages?.[0];
-    return (page?.name || 'Untitled project').replace(/[_-]+/g, ' ').trim() || 'Untitled project';
+    return (S?.name || page?.name || 'Untitled project').replace(/[_-]+/g, ' ').trim() || 'Untitled project';
   };
 
   const makeMeta = (id, S) => ({
@@ -53,23 +54,50 @@ const Projects = (() => {
     };
   };
 
+  let quotaWarnedAt = 0;
+
   const saveCurrent = (touch = true) => {
-    if (!currentId) return;
+    if (!currentId) return false;
     const data = captureProject();
-    writeJSON(projectKey(currentId), data);
+    const savedAt = Date.now();
+    // Stamp every copy so reloads can pick the newest one when localStorage is
+    // stale or full (IndexedDB usually has more space).
+    data.savedAt = savedAt;
+    const local = writeJSON(projectKey(currentId), data);
     if (typeof Store !== 'undefined') {
-      Store.putProject(currentId, data);
-      Store.clearDraft(currentId);
+      // localStorage is synchronous and current, so the IndexedDB mirror can be
+      // coalesced. If localStorage is full, write it now — that copy is the only
+      // one that can still be read back. Keep the draft too; recoveryFor()
+      // ignores it once the project itself is at least as new.
+      if (!local && Store.putProjectNow) Store.putProjectNow(currentId, data).catch(() => {});
+      else if (Store.putProject) Store.putProject(currentId, data);
+    }
+    if (!local && typeof Utils !== 'undefined' && savedAt - quotaWarnedAt > 10000) {
+      quotaWarnedAt = savedAt;
+      Utils.st('Local storage is full — project saved to IndexedDB');
     }
     const m = meta(currentId);
     if (m) {
-      if (touch) m.updatedAt = Date.now();
+      if (touch) m.updatedAt = savedAt;
       m.name = projectName(State.data.S);
       m.screens = (State.data.S.pages || []).length;
       m.nodes = (State.data.S.pages || []).reduce((n, p) => n + (p.nodes?.length || 0), 0);
       saveList();
     }
-    localStorage.setItem(CURRENT_KEY, currentId);
+    try { localStorage.setItem(CURRENT_KEY, currentId); } catch { /* ignore */ }
+    return local;
+  };
+
+  let autoTimer = null;
+
+  /** Debounced autosave for model changes that don't go through Canvas.render. */
+  const scheduleAutosave = (delay = 400) => {
+    if (!currentId) return;
+    if (autoTimer) clearTimeout(autoTimer);
+    autoTimer = setTimeout(() => {
+      autoTimer = null;
+      autosave();
+    }, delay);
   };
 
   // Called frequently by Canvas.render/Images.save/AppCode input.
@@ -146,11 +174,20 @@ const Projects = (() => {
 
   const open = async (id) => {
     let data = readJSON(projectKey(id), null);
-    if (!data && typeof Store !== 'undefined') data = await Store.getProject(id);
+    if (typeof Store !== 'undefined') {
+      // localStorage is only a cache; IndexedDB may hold a newer copy after a
+      // quota failure, so compare both instead of trusting localStorage blindly.
+      const stored = await Store.getProject(id);
+      // Only compare stamped copies: a legacy localStorage record has no
+      // savedAt and must not lose to an older migrated IndexedDB copy.
+      if (stored && (!data || (typeof data.savedAt === 'number' && (stored.savedAt || 0) > data.savedAt))) {
+        data = stored;
+      }
+    }
     if (!data) { Utils.st('Project not found'); return; }
     if (typeof Store !== 'undefined') {
       try {
-        const draft = await Store.recoveryFor(id);
+        const draft = await Store.recoveryFor(id, data.savedAt || 0);
         if (draft && confirm('A newer crash-recovery draft was found for this project. Restore it?')) {
           data = draft;
         } else if (draft) {
@@ -510,11 +547,38 @@ const Projects = (() => {
     });
   };
 
+  /** Rebuild an index entry for every orphaned cyd-project:<id> record. */
+  const recoverList = () => {
+    const found = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith('cyd-project:')) continue;
+        const id = key.slice('cyd-project:'.length);
+        if (!id || found.some((p) => p.id === id)) continue;
+        const data = readJSON(key, null);
+        const project = data?.project || data?.S || data;
+        if (!project || typeof project !== 'object') continue;
+        const m = makeMeta(id, project);
+        m.updatedAt = data?.savedAt || m.updatedAt;
+        found.push(m);
+      }
+    } catch { /* storage blocked */ }
+    return found;
+  };
+
   const migrateLegacy = () => {
     const old = localStorage.getItem(OLD_PROJECT);
     const hasList = localStorage.getItem(LIST_KEY);
     if (hasList) {
       list = readJSON(LIST_KEY, []);
+      if (list.length) return;
+    }
+    // The index can be lost while the project records survive (quota errors,
+    // partial clears). Rebuild it before falling back to a blank project.
+    list = recoverList();
+    if (list.length) {
+      saveList();
       return;
     }
     list = [];
@@ -564,12 +628,17 @@ const Projects = (() => {
     const homeBtn = Utils.$('#home-btn');
     if (homeBtn) homeBtn.onclick = () => { saveCurrent(true); showHome(); };
 
+    // A reload or tab close must not depend on pending timers.
+    const flush = () => { if (currentId) saveCurrent(false); };
+    window.addEventListener('beforeunload', flush);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+
     // Always start on home screen as requested.
     showHome();
   };
 
   return {
-    init, autosave, saveCurrent, open, createProject, remove, rename, duplicate,
+    init, autosave, scheduleAutosave, saveCurrent, open, createProject, remove, rename, duplicate,
     importCydFile, exportCydProject, showHome, showEditor, renderList,
     captureProject, openData: openProjectData,
     get currentId() { return currentId; },

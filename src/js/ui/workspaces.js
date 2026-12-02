@@ -11,10 +11,26 @@ const Workspaces = (() => {
   const views = () => [...document.querySelectorAll('.ws-view')];
   const rail = () => [...document.querySelectorAll('.activity-rail [data-workspace]')];
 
+  /**
+   * Modules are declared as top-level `const`, which makes them lexical globals
+   * rather than `window` properties. Resolve them explicitly so workspace
+   * switching actually renders each view.
+   */
+  const MODULES = {
+    Canvas: () => (typeof Canvas !== 'undefined' ? Canvas : null),
+    CodeWorkspace: () => (typeof CodeWorkspace !== 'undefined' ? CodeWorkspace : null),
+    IBStoryboard: () => (typeof IBStoryboard !== 'undefined' ? IBStoryboard : null),
+    AssetManager: () => (typeof AssetManager !== 'undefined' ? AssetManager : null),
+    Hardware: () => (typeof Hardware !== 'undefined' ? Hardware : null),
+    Simulator: () => (typeof Simulator !== 'undefined' ? Simulator : null),
+    ProjectPanel: () => (typeof ProjectPanel !== 'undefined' ? ProjectPanel : null)
+  };
+
   const renderFor = (name) => {
     const call = (module, method) => {
-      if (typeof window[module] !== 'undefined' && window[module] && typeof window[module][method] === 'function') {
-        try { window[module][method](); } catch (error) { console.error(module + '.' + method, error); }
+      const api = MODULES[module] ? MODULES[module]() : null;
+      if (api && typeof api[method] === 'function') {
+        try { api[method](); } catch (error) { console.error(module + '.' + method, error); }
       }
     };
     if (name === 'design') call('Canvas', 'render');
