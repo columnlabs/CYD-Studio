@@ -71,10 +71,14 @@ Progress is tracked in `docs/ROADMAP.md`.
 - `State.data` also holds undo/redo JSON stacks, selection, `fitMode`, clipboard and
   `problems`. `State.commit()` is the model-change boundary. All views read from and write to
   the model through it; selection and undo/redo are shared across views.
-- `Projects` persists to localStorage (`cyd-projects`, `cyd-project:<id>`, `cyd-current`);
-  `Images` keeps image data URLs; `Split` persists layout under `cyd-layout-v2`. Moving
-  project storage to IndexedDB (autosave, crash recovery, snapshots) is a roadmap item; it
-  must migrate existing localStorage projects, not orphan them.
+- `Projects` persists to localStorage (`cyd-projects`, `cyd-project:<id>`, `cyd-current`)
+  and mirrors projects/drafts/snapshots through `Store` into IndexedDB; `Images` keeps image
+  data URLs; `Split` persists layout under `cyd-layout-v2`. Any storage move must migrate
+  existing localStorage projects, not orphan them.
+- Startup must stay on Home with no open project (`currentId = null`). Restoring the last
+  `cyd-current` project before the user opens it lets an early Canvas autosave overwrite the
+  real project with the default in-memory model. `Store.putProject()` may be coalesced;
+  `Store.putProjectNow()` is the immediate path used when localStorage is full.
 
 ## Generated Python and file ownership
 

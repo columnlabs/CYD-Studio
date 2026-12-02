@@ -26,6 +26,18 @@ const Projects = (() => {
   const saveList = () => writeJSON(LIST_KEY, list);
   const meta = (id) => list.find((p) => p.id === id);
 
+  /** Prefer the newer of the localStorage cache and the IndexedDB mirror. */
+  const newestData = async (id, local) => {
+    if (typeof Store === 'undefined' || !Store.getProject) return local;
+    const stored = await Store.getProject(id);
+    // Only compare stamped copies: a legacy localStorage record has no savedAt
+    // and must not lose to an older migrated IndexedDB copy.
+    if (stored && (!local || (typeof local.savedAt === 'number' && (stored.savedAt || 0) > local.savedAt))) {
+      return stored;
+    }
+    return local;
+  };
+
   const projectName = (S) => {
     const page = S?.pages?.[S.cur] || S?.pages?.[0];
     return (S?.name || page?.name || 'Untitled project').replace(/[_-]+/g, ' ').trim() || 'Untitled project';
@@ -103,8 +115,11 @@ const Projects = (() => {
   // Called frequently by Canvas.render/Images.save/AppCode input.
   const autosave = () => {
     if (!currentId) {
-      // Legacy fallback: keep old behavior if projects not initialized.
-      try { localStorage.setItem(OLD_PROJECT, JSON.stringify(State.data.S)); } catch { /* quota */ }
+      // Legacy fallback for a pre-projects install. Never overwrite an existing
+      // legacy project with the default in-memory state shown on Home.
+      try {
+        if (!localStorage.getItem(OLD_PROJECT)) localStorage.setItem(OLD_PROJECT, JSON.stringify(State.data.S));
+      } catch { /* quota */ }
       Utils.markSaved();
       return;
     }
@@ -173,17 +188,9 @@ const Projects = (() => {
   };
 
   const open = async (id) => {
-    let data = readJSON(projectKey(id), null);
-    if (typeof Store !== 'undefined') {
-      // localStorage is only a cache; IndexedDB may hold a newer copy after a
-      // quota failure, so compare both instead of trusting localStorage blindly.
-      const stored = await Store.getProject(id);
-      // Only compare stamped copies: a legacy localStorage record has no
-      // savedAt and must not lose to an older migrated IndexedDB copy.
-      if (stored && (!data || (typeof data.savedAt === 'number' && (stored.savedAt || 0) > data.savedAt))) {
-        data = stored;
-      }
-    }
+    // localStorage is only a cache; IndexedDB may hold a newer copy after a
+    // quota failure, so compare both instead of trusting localStorage blindly.
+    let data = await newestData(id, readJSON(projectKey(id), null));
     if (!data) { Utils.st('Project not found'); return; }
     if (typeof Store !== 'undefined') {
       try {
@@ -214,7 +221,7 @@ const Projects = (() => {
     renderList();
   };
 
-  const rename = (id) => {
+  const rename = async (id) => {
     const m = meta(id);
     if (!m) return;
     const name = prompt('Project name', m.name);
@@ -222,22 +229,38 @@ const Projects = (() => {
     m.name = name.trim() || m.name;
     m.updatedAt = Date.now();
     saveList();
-    // If renaming current project, also update first page name? No, keep project meta separate.
+    // Store the name in the project itself too; autosave derives the list
+    // label from the model, so a meta-only rename would be overwritten.
+    const data = await newestData(id, readJSON(projectKey(id), null));
+    if (data) {
+      const project = data.project || data.S || data;
+      if (project && typeof project === 'object') project.name = m.name;
+      data.savedAt = Date.now();
+      writeJSON(projectKey(id), data);
+      if (typeof Store !== 'undefined' && Store.putProject) Store.putProject(id, data);
+    }
+    if (id === currentId && State.data.S) {
+      State.data.S.name = m.name;
+      State.commit();
+    }
     renderList();
   };
 
-  const duplicate = (id) => {
-    const data = readJSON(projectKey(id), null);
+  const duplicate = async (id) => {
+    const data = await newestData(id, readJSON(projectKey(id), null));
     if (!data) return;
     const srcMeta = meta(id);
     const newId = uid();
     const copy = JSON.parse(JSON.stringify(data));
-    const m = makeMeta(newId, copy.project || copy.S || copy);
-    m.name = (srcMeta ? srcMeta.name : 'Project') + ' copy';
+    const project = copy.project || copy.S || copy;
+    const m = makeMeta(newId, project);
+    m.name = (srcMeta ? srcMeta.name : m.name || 'Project') + ' copy';
     m.updatedAt = Date.now();
+    if (project && typeof project === 'object') project.name = m.name;
     list.unshift(m);
     saveList();
     writeJSON(projectKey(newId), copy);
+    if (typeof Store !== 'undefined' && Store.putProject) Store.putProject(newId, copy);
     renderList();
     Utils.st('Project duplicated');
   };
@@ -612,8 +635,10 @@ const Projects = (() => {
 
   const init = () => {
     migrateLegacy();
-    const savedId = localStorage.getItem(CURRENT_KEY);
-    currentId = savedId && meta(savedId) ? savedId : null;
+    // Start on Home with no open project. Restoring currentId here would let an
+    // early Canvas autosave overwrite the remembered project with the default
+    // in-memory State before the user opens it.
+    currentId = null;
 
     Utils.$('#home-new').onclick = () => createProject();
     Utils.$('#home-import').onclick = () => Utils.$('#home-import-input').click();
