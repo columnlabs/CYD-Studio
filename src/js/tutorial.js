@@ -46,6 +46,12 @@ const Tutorial = (() => {
   let lastRenderedStep = -1;   // track step changes to reset phaseIndex only on new step
   let pollTimer = null;
   let initialSnapshot = null;
+  let updateFrame = 0;          // pending requestAnimationFrame for a coalesced update
+  let lastLayoutKey = '';       // last measured layout signature
+  let lastContainerKey = '';    // last mask-hole geometry signature
+  const warnedTargets = new Set();
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
 
   /* ---------- DOM refs ---------- */
 
@@ -466,7 +472,11 @@ def on_goto_press(self, sender=None):
       const start = Date.now();
       const attempt = () => {
         const els = resolvers.map((r) => (typeof r === 'function' ? r() : $$(r)));
-        const allReady = els.every((el) => el && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0 && document.body.contains(el));
+        const allReady = els.every((el) => {
+          if (!el || !document.body.contains(el)) return false;
+          const rect = el.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        });
         if (allReady) {
           resolve(els);
           return;
@@ -479,24 +489,6 @@ def on_goto_press(self, sender=None):
       };
       attempt();
     });
-  };
-
-  const resolvePhaseElements = (phase) => {
-    const containers = [];
-    const focuses = [];
-    if (phase.containers) {
-      for (const c of phase.containers) {
-        const el = typeof c === 'function' ? c() : $$(c);
-        if (el) containers.push(el);
-      }
-    }
-    if (phase.focuses) {
-      for (const f of phase.focuses) {
-        const el = typeof f === 'function' ? f() : $$(f);
-        if (el) focuses.push(el);
-      }
-    }
-    return { containers, focuses };
   };
 
   /* ---------- spotlight / callout ---------- */
@@ -530,19 +522,21 @@ def on_goto_press(self, sender=None):
 
   const createOverlay = () => {
     if (card) return;
+    lastLayoutKey = '';
+    lastContainerKey = '';
+    warnedTargets.clear();
 
     // Single dim layer with SVG mask cutting out all highlighted regions together.
     dimLayer = document.createElement('div');
     dimLayer.className = 'tutorial-dim-layer';
     document.body.appendChild(dimLayer);
 
-    const svgNS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNS, 'svg');
+    const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('id', 'tutorial-mask-svg');
     svg.setAttribute('style', 'position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:9999; display:block;');
-    maskEl = document.createElementNS(svgNS, 'mask');
+    maskEl = document.createElementNS(SVG_NS, 'mask');
     maskEl.setAttribute('id', 'tutorial-dim-mask');
-    maskRect = document.createElementNS(svgNS, 'rect');
+    maskRect = document.createElementNS(SVG_NS, 'rect');
     maskRect.setAttribute('width', '100%');
     maskRect.setAttribute('height', '100%');
     maskRect.setAttribute('fill', 'white');
@@ -625,6 +619,10 @@ def on_goto_press(self, sender=None):
   };
 
   const removeOverlay = () => {
+    if (updateFrame) { cancelAnimationFrame(updateFrame); updateFrame = 0; }
+    lastLayoutKey = '';
+    lastContainerKey = '';
+    warnedTargets.clear();
     borderEls.forEach((el) => el.remove());
     borderEls = [];
     focusRings.forEach((el) => el.remove());
@@ -770,180 +768,154 @@ def on_goto_press(self, sender=None):
     return best;
   };
 
-  const updatePosition = () => {
+  const rectOf = (el) => {
+    if (!el || !document.body.contains(el)) return null;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 ? rect : null;
+  };
+
+  const rectKey = (rect) => rect
+    ? [rect.left, rect.top, rect.width, rect.height].map((n) => Math.round(n * 10) / 10).join(',')
+    : '';
+
+  const warnMissingTarget = (step, phase, kind, index) => {
+    const key = `${step.id}:${phase?.id || 'step'}:${kind}:${index}`;
+    if (warnedTargets.has(key)) return;
+    warnedTargets.add(key);
+    console.warn(`[tutorial] step "${step.id}" phase "${phase?.id || 'step'}": ${kind} ${index} selector resolved to null`);
+  };
+
+  /** Resolve each target once and measure it once. */
+  const resolvePhaseTargets = (phase, step) => {
+    const containers = [];
+    const focuses = [];
+    const collect = (resolvers, out, kind) => {
+      (resolvers || []).forEach((resolver, index) => {
+        const el = typeof resolver === 'function' ? resolver() : $$(resolver);
+        const rect = rectOf(el);
+        if (rect) out.push({ el, rect });
+        else if (!el) warnMissingTarget(step, phase, kind, index);
+      });
+    };
+    collect(phase.containers, containers, 'container');
+    collect(phase.focuses, focuses, 'focus');
+
+    if (!containers.length) {
+      const fallback = phase.fallbackTarget ? phase.fallbackTarget() : null;
+      let rect = rectOf(fallback);
+      if (rect) {
+        containers.push({ el: fallback, rect });
+      } else if (step.fallbackTarget) {
+        const fallback2 = step.fallbackTarget();
+        rect = rectOf(fallback2);
+        if (rect) containers.push({ el: fallback2, rect });
+      }
+    }
+
+    let anchorConfig = phase.cardAnchor || step.cardAnchor || null;
+    if (typeof anchorConfig === 'function') anchorConfig = anchorConfig();
+    return { containers, focuses, anchorConfig };
+  };
+
+  /** Reuse mask holes instead of recreating the SVG subtree on every update. */
+  const syncMaskHoles = (rects) => {
+    if (!maskEl) return;
+    while (maskEl.children.length - 1 < rects.length) {
+      const hole = document.createElementNS(SVG_NS, 'rect');
+      hole.setAttribute('rx', '8');
+      hole.setAttribute('ry', '8');
+      hole.setAttribute('fill', 'black');
+      maskEl.appendChild(hole);
+    }
+    while (maskEl.children.length - 1 > rects.length) maskEl.removeChild(maskEl.lastChild);
+    rects.forEach((rect, i) => {
+      const hole = maskEl.children[i + 1];
+      if (!hole) return;
+      const values = {
+        x: String(rect.left), y: String(rect.top),
+        width: String(rect.width), height: String(rect.height)
+      };
+      for (const [name, value] of Object.entries(values)) {
+        if (hole.getAttribute(name) !== value) hole.setAttribute(name, value);
+      }
+    });
+  };
+
+  const updatePosition = (force = false) => {
     if (!active || !card) return;
     const step = STEPS[stepIndex];
     if (!step) return;
-
     const phase = currentPhase();
     if (!phase) return;
 
-    // Resolve targets only after they're mounted, visible, and nonzero.
-    const resolved = resolveTargetsWithWait(phase, step);
-    const { containers, focuses, containerRects, focusRects, anchorConfig } = resolved;
+    const { containers, focuses, anchorConfig } = resolvePhaseTargets(phase, step);
+    const containerRects = containers.map((entry) => entry.rect);
+    const focusRects = focuses.map((entry) => entry.rect);
+    const viewport = window.innerWidth + 'x' + window.innerHeight;
+    const containerKey = viewport + '|' + containerRects.map(rectKey).join(';');
+    const anchorRect = anchorConfig && anchorConfig.target ? rectKey(anchorConfig.target) : '';
+    const layoutKey = [
+      viewport,
+      containerRects.map(rectKey).join(';'),
+      focusRects.map(rectKey).join(';'),
+      anchorConfig?.type || '',
+      anchorRect
+    ].join('|');
 
-    // If nothing can be highlighted at all, remove the dim layer so the screen
-    // never goes fully dark with no cutout.
-    if (containers.length === 0 && focuses.length === 0) {
+    // Nothing moved since the last frame: skip all DOM writes.
+    if (!force && layoutKey === lastLayoutKey) return;
+    lastLayoutKey = layoutKey;
+
+    if (!containerRects.length && !focusRects.length) {
       if (dimLayer) dimLayer.style.display = 'none';
       borderEls.forEach((el) => { el.hidden = true; });
       focusRings.forEach((el) => { el.hidden = true; });
-      if (maskRect) maskRect.setAttribute('width', '0');
+      if (maskRect && maskRect.getAttribute('width') !== '0') maskRect.setAttribute('width', '0');
+      lastContainerKey = '';
       positionCard([], [], anchorConfig);
       return;
     }
 
-    // Build the SVG mask: white full-screen rect minus black rounded rects for each
-    // container region. Black = masked out (transparent), so those areas stay lit.
-    if (maskRect) maskRect.setAttribute('width', '100%');
-    if (maskRect) maskRect.setAttribute('height', '100%');
-
-    // Remove any existing hole rects (keep only the first child = white full rect).
-    if (maskEl) {
-      while (maskEl.children.length > 1) maskEl.removeChild(maskEl.lastChild);
+    if (maskRect) {
+      if (maskRect.getAttribute('width') !== '100%') maskRect.setAttribute('width', '100%');
+      if (maskRect.getAttribute('height') !== '100%') maskRect.setAttribute('height', '100%');
     }
+    if (containerKey !== lastContainerKey) {
+      syncMaskHoles(containerRects);
+      lastContainerKey = containerKey;
+    }
+    if (dimLayer) dimLayer.style.display = 'block';
 
-    const svgNS = 'http://www.w3.org/2000/svg';
-    const dimFill = 'rgba(15, 20, 25, 0.72)';
-
-    // Hide all borders/rings by default; show only the ones we need.
-    borderEls.forEach((el) => { el.hidden = true; });
-    focusRings.forEach((el) => { el.hidden = true; });
-
-    // Draw borders and mask holes for valid containers at root level.
     ensureBorderCount(containers.length);
-    let visibleBorders = 0;
-    for (let i = 0; i < containers.length; i++) {
-      const el = containers[i];
-      if (!el || !document.body.contains(el)) continue;
-      const rect = el.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) continue;
-
-      // Mask hole: black rounded rect = cut out of the dim.
-      const hole = document.createElementNS(svgNS, 'rect');
-      hole.setAttribute('x', String(rect.left));
-      hole.setAttribute('y', String(rect.top));
-      hole.setAttribute('width', String(rect.width));
-      hole.setAttribute('height', String(rect.height));
-      hole.setAttribute('rx', '8');
-      hole.setAttribute('ry', '8');
-      hole.setAttribute('fill', 'black');
-      if (maskEl) maskEl.appendChild(hole);
-
-      // Accent border on top (does not dim).
+    containers.forEach((entry, i) => {
       const border = borderEls[i];
       border.hidden = false;
-      border.style.left = rect.left + 'px';
-      border.style.top = rect.top + 'px';
-      border.style.width = rect.width + 'px';
-      border.style.height = rect.height + 'px';
-      border.style.borderRadius = '8px';
-      containerRects.push(rect);
-      visibleBorders++;
-    }
-    ensureBorderCount(visibleBorders);
+      border.style.left = entry.rect.left + 'px';
+      border.style.top = entry.rect.top + 'px';
+      border.style.width = entry.rect.width + 'px';
+      border.style.height = entry.rect.height + 'px';
+    });
 
-    // Dim layer: single full-screen overlay with the mask applied.
-    if (dimLayer) {
-      dimLayer.style.display = 'block';
-      dimLayer.style.left = '0';
-      dimLayer.style.top = '0';
-      dimLayer.style.width = '100vw';
-      dimLayer.style.height = '100vh';
-      dimLayer.style.background = dimFill;
-      dimLayer.style.mask = 'url(#tutorial-dim-mask)';
-      dimLayer.style.webkitMask = 'url(#tutorial-dim-mask)';
-      dimLayer.style.pointerEvents = 'none';
-      dimLayer.style.zIndex = '10000';
-    }
-
-    // Focus rings.
     ensureFocusRingCount(focuses.length);
-    let visibleRings = 0;
-    for (let i = 0; i < focuses.length; i++) {
-      const el = focuses[i];
-      if (!el || !document.body.contains(el)) continue;
-      const frect = el.getBoundingClientRect();
-      if (frect.width <= 0 || frect.height <= 0) continue;
+    focuses.forEach((entry, i) => {
       const ring = focusRings[i];
       ring.hidden = false;
-      ring.style.left = frect.left + 'px';
-      ring.style.top = frect.top + 'px';
-      ring.style.width = frect.width + 'px';
-      ring.style.height = frect.height + 'px';
-      ring.style.borderRadius = '4px';
-      focusRects.push(frect);
-      visibleRings++;
-    }
-    ensureFocusRingCount(visibleRings);
+      ring.style.left = entry.rect.left + 'px';
+      ring.style.top = entry.rect.top + 'px';
+      ring.style.width = entry.rect.width + 'px';
+      ring.style.height = entry.rect.height + 'px';
+    });
 
-    // Position card next to the target with arrow.
     positionCard(containerRects, focusRects, anchorConfig);
   };
 
-  /** Resolve phase targets: poll until mounted/visible/nonzero, then fall back. */
-  const resolveTargetsWithWait = (phase, step) => {
-    const containers = [];
-    const focuses = [];
-    const containerRects = [];
-    const focusRects = [];
-    let anchorConfig = null;
-
-    // Collect container resolvers
-    const containerResolvers = phase.containers || [];
-    const focusResolvers = phase.focuses || [];
-
-    // Resolve containers immediately (they may already be mounted)
-    for (const c of containerResolvers) {
-      const el = typeof c === 'function' ? c() : $$(c);
-      if (el) containers.push(el);
-    }
-    for (const f of focusResolvers) {
-      const el = typeof f === 'function' ? f() : $$(f);
-      if (el) focuses.push(el);
-    }
-
-    // Determine anchor config from phase metadata
-    if (phase.cardAnchor) {
-      anchorConfig = typeof phase.cardAnchor === 'function' ? phase.cardAnchor() : phase.cardAnchor;
-    } else if (step.cardAnchor) {
-      anchorConfig = typeof step.cardAnchor === 'function' ? step.cardAnchor() : step.cardAnchor;
-    }
-
-    // If no valid containers, try fallback
-    const validContainers = containers.filter((el) =>
-      el && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0 && document.body.contains(el));
-    if (validContainers.length === 0) {
-      const fb = (phase.fallbackTarget) ? phase.fallbackTarget() : null;
-      if (fb && fb.getBoundingClientRect().width > 0 && fb.getBoundingClientRect().height > 0 && document.body.contains(fb)) {
-        containers.push(fb);
-      } else if (step.fallbackTarget) {
-        const fb2 = step.fallbackTarget();
-        if (fb2 && fb2.getBoundingClientRect().width > 0 && fb2.getBoundingClientRect().height > 0 && document.body.contains(fb2)) {
-          containers.push(fb2);
-        }
-      }
-    }
-
-    // Log warnings for unresolvable selectors
-    if (phase.containers) {
-      phase.containers.forEach((c, i) => {
-        const el = typeof c === 'function' ? c() : $$(c);
-        if (!el) {
-          console.warn(`[tutorial] step "${step.id}" phase "${phase.id}": container ${i} selector resolved to null`);
-        }
-      });
-    }
-    if (phase.focuses) {
-      phase.focuses.forEach((f, i) => {
-        const el = typeof f === 'function' ? f() : $$(f);
-        if (!el) {
-          console.warn(`[tutorial] step "${step.id}" phase "${phase.id}": focus ${i} selector resolved to null`);
-        }
-      });
-    }
-
-    return { containers, focuses, containerRects, focusRects, anchorConfig };
+  /** Coalesce resize/scroll/DOM bursts into at most one update per frame. */
+  const scheduleUpdate = () => {
+    if (!active || updateFrame) return;
+    updateFrame = requestAnimationFrame(() => {
+      updateFrame = 0;
+      if (active) updatePosition();
+    });
   };
 
   /* ---------- step rendering ---------- */
@@ -1027,14 +999,14 @@ def on_goto_press(self, sender=None):
     if (resolvers.length) {
       await waitForTargets(resolvers, TARGET_TIMEOUT);
     }
-    updatePosition();
+    updatePosition(true);
 
     // Re-check context: if user switched workspace away from a phase that needs it,
     // re-run prepare so the target can mount.
     const stepNeedsWs = step.contextWorkspace;
     if (stepNeedsWs && Workspaces.current !== stepNeedsWs) {
       if (step.prepare) step.prepare();
-      updatePosition();
+      updatePosition(true);
     }
 
     // Run onEnter side effects after the UI is in the right state.
@@ -1120,9 +1092,11 @@ def on_goto_press(self, sender=None):
   const startPolling = () => {
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(() => {
+      if (!active || document.hidden) return;
       checkCompletion();
-      updatePosition();
-    }, 200);
+      // Re-position only if the target actually moved; signature caching makes this cheap.
+      scheduleUpdate();
+    }, 300);
   };
 
   const stopPolling = () => {
@@ -1338,6 +1312,8 @@ def on_goto_press(self, sender=None):
           pointer-events: none;
           z-index: 10000;
           display: none;
+          -webkit-mask: url(#tutorial-dim-mask);
+          mask: url(#tutorial-dim-mask);
         }
         .tutorial-border {
           position: fixed;
@@ -1467,18 +1443,35 @@ def on_goto_press(self, sender=None):
       document.head.appendChild(style);
     }
 
-    // Re-anchor on resize, scroll, and layout shifts.
-    const reAnchor = () => { if (active) updatePosition(); };
-    window.addEventListener('resize', reAnchor);
-    window.addEventListener('scroll', reAnchor, true);
+    // Re-anchor on resize, scroll, and layout shifts. All bursts are coalesced into
+    // at most one measurement/write per animation frame.
+    window.addEventListener('resize', scheduleUpdate);
+    window.addEventListener('scroll', scheduleUpdate, true);
+    window.addEventListener('cyd:resize', scheduleUpdate);
+    window.addEventListener('cyd:workspace', scheduleUpdate);
 
     if (typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(() => { if (active) requestAnimationFrame(updatePosition); })
-        .observe(document.body);
+      new ResizeObserver(scheduleUpdate).observe(document.body);
     }
 
-    new MutationObserver(() => { if (active) requestAnimationFrame(updatePosition); })
-      .observe(document.body, { childList: true, subtree: true });
+    // Ignore mutations made by the tutorial itself (mask holes, borders, card text);
+    // observing those caused an endless update loop.
+    const ownsNode = (node) => {
+      const el = node && (node.nodeType === 1 ? node : node.parentElement);
+      if (!el) return false;
+      if (el === dimLayer || el === card || el === maskEl || el === maskRect) return true;
+      if (el.closest && el.closest('#tutorial-mask-svg, .tutorial-dim-layer, .tutorial-card, .tutorial-border, .tutorial-focus-ring')) return true;
+      return false;
+    };
+    new MutationObserver((records) => {
+      if (!active) return;
+      const external = records.some((record) => {
+        if (!ownsNode(record.target)) return true;
+        return Array.from(record.addedNodes).some((node) => !ownsNode(node))
+          || Array.from(record.removedNodes).some((node) => !ownsNode(node));
+      });
+      if (external) scheduleUpdate();
+    }).observe(document.body, { childList: true, subtree: true });
   };
 
   const isComplete = () => state.phase === 'completed';
