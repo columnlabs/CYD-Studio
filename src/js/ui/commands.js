@@ -27,6 +27,8 @@ const Commands = (() => {
       keywords: 'file open vfs', run: () => typeof CodeWorkspace !== 'undefined' && CodeWorkspace.quickOpen() },
     { id: 'open-docs', title: 'Offline API Reference', group: 'Help', icon: 'code',
       keywords: 'docs help reference lvgl api', run: () => typeof Docs !== 'undefined' && Docs.open() },
+    { id: 'tutorial-restart', title: 'Restart tutorial', group: 'Help', icon: 'sparkle',
+      keywords: 'tutorial guide walkthrough', run: () => typeof Tutorial !== 'undefined' && Tutorial.restart() },
     { id: 'open-settings', title: 'Studio Settings', group: 'View', icon: 'sliders',
       keywords: 'settings theme grid reset', run: () => typeof SettingsModal !== 'undefined' && SettingsModal.open() },
 

@@ -187,6 +187,15 @@ const Projects = (() => {
     saveCurrent(true);
     openProjectData(captureProject(), id);
     renderList();
+    // First-project gate: show the tutorial modal until the user completes or skips it.
+    // If a tutorial is already in progress, resume it at the current step.
+    if (typeof Tutorial !== 'undefined') {
+      if (Tutorial.shouldShowGate()) {
+        Tutorial.showGate();
+      } else if (Tutorial.shouldAutoStart()) {
+        Tutorial.startTutorial();
+      }
+    }
   };
 
   const open = async (id) => {
@@ -467,6 +476,13 @@ const Projects = (() => {
     writeJSON(projectKey(id), data);
     openProjectData(data, id);
     Utils.st('Created from template: ' + tpl.name);
+    if (typeof Tutorial !== 'undefined') {
+      if (Tutorial.shouldShowGate()) {
+        Tutorial.showGate();
+      } else if (Tutorial.shouldAutoStart()) {
+        Tutorial.startTutorial();
+      }
+    }
   };
 
   const renderTemplates = () => {
@@ -495,6 +511,7 @@ const Projects = (() => {
   };
 
   const showEditor = () => {
+    if (!currentId) { showHome(); return; }
     Utils.$('#home').hidden = true;
     Utils.$('#editor').hidden = false;
     const m = meta(currentId);
@@ -620,19 +637,7 @@ const Projects = (() => {
         list.push(m);
         writeJSON(projectKey(id), data);
         saveList();
-        // Keep old keys for now? Better keep until user opens; but no harm. We'll remove after first save.
       } catch { /* ignore bad legacy data */ }
-    }
-    if (!list.length) {
-      // Create an initial project from current default State.
-      const id = uid();
-      const S = State.data.S || State.createDefault();
-      const data = { version: 1, project: S, images: { ...Images.store }, app: AppCode.DEFAULT };
-      const m = makeMeta(id, S);
-      m.name = 'My first project';
-      list.push(m);
-      saveList();
-      writeJSON(projectKey(id), data);
     }
   };
 
@@ -652,6 +657,12 @@ const Projects = (() => {
       try { await importCydFile(file); }
       catch (err) { Utils.st('Import failed: ' + err.message); }
     };
+
+    // Empty-state buttons mirror the header actions.
+    const emptyNew = Utils.$('#home-empty-new');
+    const emptyImport = Utils.$('#home-empty-import');
+    if (emptyNew) emptyNew.onclick = () => createProject();
+    if (emptyImport) emptyImport.onclick = () => Utils.$('#home-import-input').click();
 
     const homeBtn = Utils.$('#home-btn');
     if (homeBtn) homeBtn.onclick = () => { saveCurrent(true); showHome(); };

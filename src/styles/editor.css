@@ -4,7 +4,8 @@
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-rows: 40px minmax(0, 1fr);
+  grid-column: 3;
+  grid-template-rows: auto minmax(0, 1fr);
   background: var(--canvas);
 }
 
@@ -17,6 +18,21 @@
   padding: 0 10px;
   background: var(--panel);
   border-bottom: 1px solid var(--line-soft);
+  flex-wrap: wrap;
+  align-content: flex-start;
+  /* Paint above the inspector pane when the toolbar overflows horizontally at narrow widths,
+     so every wrapped control stays reachable/clickable. */
+  position: relative;
+  z-index: 1;
+}
+
+/* Row below the canvas toolbar: canvas (#wrap) beside the Assistant pane.
+   Both fill the remaining height; the toolbar above sizes to its content. */
+.canvas-main {
+  display: flex;
+  flex-direction: row;
+  min-width: 0;
+  min-height: 0;
 }
 
 .canvas-tools {
@@ -24,6 +40,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .pages-bar {
@@ -75,6 +92,7 @@
 
 #wrap {
   position: relative;
+  flex: 1 1 0;
   min-width: 0;
   min-height: 0;
   overflow: auto;

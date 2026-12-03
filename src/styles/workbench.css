@@ -94,6 +94,7 @@
 }
 
 .sidebar, .inspector { min-width: 0; min-height: 0; overflow: auto; }
+.inspector { grid-column: 5; }
 
 body.resizing-x, body.resizing-x * { cursor: col-resize !important; user-select: none !important; }
 body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select: none !important; }
@@ -412,11 +413,9 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .problems-dock { padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; }
 
 /* Interface Builder: Assistant Editor, Gutter Circles, Popovers & Storyboard */
-#editor.assistant-open .app-body {
-  grid-template-columns: var(--sidebar-w, 260px) 4px minmax(0, 1fr) 4px var(--assistant-w, 360px) 4px var(--inspector-w, 300px);
-}
-.ib-assistant-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.ib-assistant-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; flex: 0 0 var(--assistant-w, 360px); }
 .ib-assistant-pane[hidden], #ib-assistant-split[hidden] { display: none !important; }
+#ib-assistant-split { width: 4px; flex: 0 0 4px; }
 .ib-assistant-editor { flex: 1 1 auto; min-height: 0; overflow: hidden; background: var(--code); }
 .ib-assistant-editor .cm-editor { height: 100%; font-size: 12px; }
 .ib-assistant-editor .cm-scroller { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.5; }

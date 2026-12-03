@@ -55,6 +55,7 @@
     "src/js/ui/command-palette.js",
     "src/js/ui/modal.js",
     "src/js/ui/context-menu.js",
+    "src/js/tutorial.js",
     "src/js/main.js"
   ]
 }

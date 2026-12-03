@@ -48,7 +48,12 @@ const Toolbar = (() => {
 
   const init = () => {
     document.querySelectorAll('[data-add]').forEach((button) => {
-      button.onclick = () => State.add(State.mk(button.dataset.add, 20, 20));
+      button.onclick = () => {
+        const type = button.dataset.add;
+        const d = State.DEFAULTS?.[type] || { w: 100, h: 40 };
+        const spot = State.freeSpot ? State.freeSpot(d.w, d.h) : { x: 20, y: 20 };
+        State.add(State.mk(type, spot.x, spot.y));
+      };
     });
 
     const pre = Utils.$('#pre');

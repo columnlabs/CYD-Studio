@@ -22,6 +22,7 @@
   Modal.init();
   ContextMenu.init();
   Projects.init();
+  Tutorial.init();
   CodeWorkspace.init();
   IBAssistant.init();
   IBConnections.init();

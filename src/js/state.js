@@ -234,18 +234,7 @@ const State = (() => {
       pages: [],
       cur: 0
     };
-    S.nodes.push(
-      mk('box', 0, 0, { w: 320, h: 36, r: 0, bg: '#1f2937', bg2: '#111827', grad: 1, dir: 'v', bw: 0, name: 'header' }),
-      mk('label', 12, 9, { w: 180, h: 20, text: 'ESP32 System Monitor', tc: '#f4f4f5', fs: 16, ta: 'left', name: 'title' }),
-      mk('label', 248, 10, { w: 60, h: 16, text: 'Wi-Fi OK', tc: '#f59e0b', fs: 12, ta: 'right', name: 'wifi_status' }),
-      mk('arc', 24, 64, { w: 112, h: 112, min: 0, max: 100, val: 42, rot: 135, aa: 270, bg: '#374151', ic: '#f59e0b', kc: '#f4f4f5', bw: 0, name: 'temp_gauge' }),
-      mk('label', 24, 108, { w: 112, h: 24, text: '42°C', ta: 'center', tc: '#f4f4f5', fs: 20, name: 'temp_value' }),
-      mk('label', 24, 182, { w: 112, h: 16, text: 'CPU Temperature', ta: 'center', tc: '#a1a1aa', fs: 12, name: 'temp_label' }),
-      mk('label', 168, 78, { w: 120, h: 16, text: 'Display brightness', tc: '#a1a1aa', fs: 12, ta: 'left', name: 'brightness_label' }),
-      mk('slider', 168, 102, { w: 128, h: 14, min: 0, max: 100, val: 70, bg: '#374151', ic: '#f59e0b', kc: '#f4f4f5', r: 7, name: 'brightness', ev: 'value-changed', act: 'call', fn: 'on_brightness' }),
-      mk('label', 168, 126, { w: 128, h: 16, text: '70%', tc: '#f4f4f5', fs: 12, ta: 'right', name: 'brightness_value' })
-    );
-    S.pages = [{ name: 'main', scr: S.scr, nodes: S.nodes }];
+    S.pages = [{ name: 'main', scr: S.scr, nodes: [] }];
     return S;
   };
 
@@ -486,11 +475,31 @@ const State = (() => {
     page.nodes = data.S.nodes;
   };
 
+  /** Find a free spot for a new widget of size w x h, offset from existing nodes. */
+  const freeSpot = (w, h) => {
+    const W = screenW(), H = screenH();
+    const pad = 16;
+    const nodes = data.S.nodes || [];
+    let maxX = pad, maxY = pad;
+    nodes.forEach((n) => {
+      maxX = Math.max(maxX, n.x + n.w + pad);
+      maxY = Math.max(maxY, n.y + n.h + pad);
+    });
+    let x = maxX, y = maxY;
+    if (x + w > W - pad) x = pad;
+    if (y + h > H - pad) y = pad;
+    if (x + w > W - pad) x = Math.max(pad, W - w - pad);
+    if (y + h > H - pad) y = Math.max(pad, H - h - pad);
+    if (x < pad) x = pad;
+    if (y < pad) y = pad;
+    return { x, y };
+  };
+
   return {
     SCHEMA, data, DEFAULTS, FIELDS, PRESETS, DEPTH, TEXT_DEPTH,
     get, current, byName, mk, effects, background, rangeFor, applyDepth,
     screenW, screenH, isLandscape, setOrientation, toggleOrientation, createDefault, defaultBoard,
-    init, normalize, migrate, commit, load, undo, redo, select, add, duplicate, remove, moveLayer, align, flush,
+    init, normalize, migrate, commit, load, undo, redo, select, add, duplicate, remove, moveLayer, align, flush, freeSpot,
 
   };
 })();
