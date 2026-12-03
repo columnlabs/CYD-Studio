@@ -167,6 +167,25 @@ const Serial = (() => {
     }
   };
 
+  /** Send a burst of interrupt signals '\x03' at 60ms intervals for `ms` milliseconds.
+   * Used by Serial.bootInterruptBurst() right after hard reset so the board is in a clean state. */
+  const bootInterruptBurst = (ms = 2500) => {
+    let sent = 0;
+    const deadline = Date.now() + ms * 1000;
+    const timer = setInterval(async () => {
+      sent++;
+      if (sent > 0 && sent <= Math.floor((deadline - Date.now()) / 60)) {
+        await sleep(60);
+        await transmit('\x03', 2500);
+      } else if (sent === 1) {
+        // initial burst
+        await sleep(60);
+        await transmit('\x03', 2500);
+      }
+    }, 60);
+    return () => clearInterval(timer);
+  };
+
   const readLoop = (generation) => {
     (async () => {
       try {
@@ -264,6 +283,8 @@ const Serial = (() => {
     await sleep(100);
     const from = buffer.length;
     await transmit('\x01', 2500);
+    // Wait for the raw REPL banner and the CTRL-B prompt, then the '>' key.
+    await waitFor('raw REPL; CTRL-B to exit', from, 4000, 'Board entered raw REPL');
     await waitFor('>', from, 4000, 'Board did not enter the raw REPL');
   };
 

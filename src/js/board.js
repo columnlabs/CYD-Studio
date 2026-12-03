@@ -1,6 +1,6 @@
 /** Board-specific lv_config.py settings and their editor. */
 const Board = (() => {
-  const settings = { ctrl: 'ili9341', override: 0, rot: '0x60', bgr: 1, swap: 1, cal: 0 };
+  const settings = { ctrl: 'ili9341', override: 0, rot: '0x80', bgr: 1, swap: 1, cal: 0 };
 
   const init = () => {
     try { Object.assign(settings, JSON.parse(localStorage.getItem('cyd-board'))); } catch { /* ignore */ }

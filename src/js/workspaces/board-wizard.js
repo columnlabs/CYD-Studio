@@ -138,25 +138,29 @@ except: pass
     document.getElementById('bw-stop').onclick = () => { state.cancelled = true; closeModal(); };
 
     const testScript = `
-import machine, lcd_bus, ili9341, lvgl as lv
+import gc
+gc.collect()
+import machine, lcd_bus, ili9341
 spi = machine.SPI.Bus(host=1, mosi=${pins.mosi}, miso=${pins.miso}, sck=${pins.sck})
 bus = lcd_bus.SPIBus(spi_bus=spi, freq=24000000, dc=${pins.dc}, cs=${pins.cs})
-d = ili9341.ILI9341(data_bus=bus, display_width=320, display_height=240, backlight_pin=${bl}, backlight_on_state=ili9341.STATE_PWM, color_space=lv.COLOR_FORMAT.RGB565, color_byte_order=${colorOrder}, rgb565_byte_swap=1)
+d = ili9341.ILI9341(data_bus=bus, display_width=320, display_height=240, backlight_pin=${bl}, backlight_on_state=ili9341.STATE_PWM, color_space=0, color_byte_order=${colorOrder}, rgb565_byte_swap=1)
 d.init(1)
 d._ORIENTATION_TABLE = (${rot}, 0x0, 0x0, 0x0)
-d.set_rotation(lv.DISPLAY_ROTATION._0)
+d.set_rotation(0)
 d.set_power(True)
 d.set_backlight(100)
-# Fill red, green, blue, white
-for c in [0xF800, 0x07E0, 0x001F, 0xFFFF]:
+for c in (0xF800, 0x07E0, 0x001F, 0xFFFF):
     d.fill(c)
-    import time; time.sleep(0.5)
+    import time; time.sleep(0.4)
+gc.collect()
 print('DISPLAY_OK')
 `;
     try {
-      await Serial.hardReset();
-      await Serial.enterRaw();
-      const out = await Serial.rawExec(testScript);
+await Serial.hardReset();
+await new Promise((r) => setTimeout(r, 10000));
+await Serial.enterRaw();
+await new Promise((r) => setTimeout(r, 500));
+const out = await Serial.rawExec(testScript);
       if (state.cancelled) return;
       setBody(`<p>Display test ran. Did the screen show red, green, blue, white in sequence?</p>
         <p style="color:var(--mute);font-size:12px">Board: ${esc(board.name)} | Config ${state.currentIdx + 1} of ${state.candidates.length}</p>
