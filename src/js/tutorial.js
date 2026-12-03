@@ -651,7 +651,7 @@ def on_goto_press(self, sender=None):
     let top = window.innerHeight - cardH - 20;
     let arrowLeft = '50%';
     let arrowTop = '50%';
-    let arrowStyle = 'border-width: 8px 8px 0 8px; border-top-color: var(--line); top: 100%; left: 50%; transform: translateX(-50%);';
+    let arrowStyle = 'border-width: 8px 8px 0 8px; border-top-color: var(--tut-line); top: 100%; left: 50%; transform: translateX(-50%);';
     let cardStyle = '';
 
     if (anchorConfig && anchorConfig.type === 'above-target') {
@@ -659,25 +659,25 @@ def on_goto_press(self, sender=None):
       const t = anchorConfig.target;
       left = t.left + (t.width - cardW) / 2;
       top = t.top - cardH - gap;
-      arrowStyle = 'border-width: 0 8px 8px 8px; border-bottom-color: var(--line); bottom: 100%; left: 50%; transform: translateX(-50%);';
+      arrowStyle = 'border-width: 0 8px 8px 8px; border-bottom-color: var(--tut-line); bottom: 100%; left: 50%; transform: translateX(-50%);';
     } else if (anchorConfig && anchorConfig.type === 'below-target') {
       // Card directly below the target, arrow pointing up at it
       const t = anchorConfig.target;
       left = t.left + (t.width - cardW) / 2;
       top = t.bottom + gap;
-      arrowStyle = 'border-width: 8px 8px 0 8px; border-top-color: var(--line); top: 100%; left: 50%; transform: translateX(-50%);';
+      arrowStyle = 'border-width: 8px 8px 0 8px; border-top-color: var(--tut-line); top: 100%; left: 50%; transform: translateX(-50%);';
     } else if (anchorConfig && anchorConfig.type === 'right-of-target') {
       // Card to the right of the target, arrow pointing left at it
       const t = anchorConfig.target;
       left = t.right + gap;
       top = t.top + (t.height - cardH) / 2;
-      arrowStyle = 'border-width: 8px 0 8px 8px; border-left-color: var(--line); top: 50%; left: 100%; transform: translateY(-50%);';
+      arrowStyle = 'border-width: 8px 0 8px 8px; border-left-color: var(--tut-line); top: 50%; left: 100%; transform: translateY(-50%);';
     } else if (anchorConfig && anchorConfig.type === 'free-spot') {
       // Pick a free spot that doesn't cover highlighted areas
       const spot = findFreeSpot(containerRects, cardW, cardH, gap);
       left = spot.left;
       top = spot.top;
-      arrowStyle = 'border-width: 8px 8px 0 8px; border-top-color: var(--line); top: 100%; left: 50%; transform: translateX(-50%);';
+      arrowStyle = 'border-width: 8px 8px 0 8px; border-top-color: var(--tut-line); top: 100%; left: 50%; transform: translateX(-50%);';
     }
 
     // Clamp into viewport, never cause overflow
@@ -693,6 +693,10 @@ def on_goto_press(self, sender=None):
     const parts = arrowStyle.split(';').filter(Boolean);
     arrowEl.style.borderWidth = '';
     arrowEl.style.borderColor = '';
+    arrowEl.style.borderTopColor = '';
+    arrowEl.style.borderBottomColor = '';
+    arrowEl.style.borderLeftColor = '';
+    arrowEl.style.borderRightColor = '';
     arrowEl.style.borderStyle = 'solid';
     arrowEl.style.left = '';
     arrowEl.style.top = '';
@@ -703,6 +707,10 @@ def on_goto_press(self, sender=None):
       const k = key.trim();
       if (k === 'border-width') arrowEl.style.borderWidth = val;
       else if (k === 'border-color') arrowEl.style.borderColor = val;
+      else if (k === 'border-top-color') arrowEl.style.borderTopColor = val;
+      else if (k === 'border-bottom-color') arrowEl.style.borderBottomColor = val;
+      else if (k === 'border-left-color') arrowEl.style.borderLeftColor = val;
+      else if (k === 'border-right-color') arrowEl.style.borderRightColor = val;
       else if (k === 'top') arrowEl.style.top = val;
       else if (k === 'left') arrowEl.style.left = val;
       else if (k === 'transform') arrowEl.style.transform = val;
@@ -1222,7 +1230,7 @@ def on_goto_press(self, sender=None):
         <header class="tutorial-gate-head"><h2>Welcome to CYD Studio</h2></header>
         <div class="tutorial-gate-body">
           <p>${esc('CYD Studio follows an unfamiliar layout. Try the 2-minute tutorial first. You won\u2019t regret it, trust me.')}</p>
-          <div class="tutorial-gate-cooldown" id="tut-gate-cooldown" style="margin:12px 0;color:var(--mute);font-size:12px">Continue in <span id="tut-gate-count">5</span>…</div>
+          <div class="tutorial-gate-cooldown" id="tut-gate-cooldown" style="margin:12px 0;color:var(--tut-mute);font-size:12px">Continue in <span id="tut-gate-count">5</span>…</div>
         </div>
         <footer class="tutorial-gate-foot">
           <button id="tut-gate-skip" class="tutorial-gate-btn tutorial-gate-btn-quiet" disabled>Skip, I know what I\u2019m doing</button>
@@ -1313,6 +1321,16 @@ def on_goto_press(self, sender=None):
       style.id = 'tutorial-styles';
       style.textContent = `
         #tutorial-styles { }
+        /* Tutorial popovers are deliberately the only light surface in the app. */
+        .tutorial-card, .tutorial-gate-card {
+          --tut-bg: #f4f5f7;
+          --tut-bg-2: #e8eaee;
+          --tut-ink: #181a20;
+          --tut-mute: #5b6070;
+          --tut-line: #cfd2da;
+          --tut-accent: #a45308;
+          color-scheme: light;
+        }
         .tutorial-dim-layer {
           position: fixed;
           inset: 0;
@@ -1324,7 +1342,7 @@ def on_goto_press(self, sender=None):
         .tutorial-border {
           position: fixed;
           background: transparent;
-          border: 2px solid var(--accent);
+          border: 2px solid var(--acc);
           border-radius: 8px;
           pointer-events: none;
           z-index: 10001;
@@ -1334,9 +1352,9 @@ def on_goto_press(self, sender=None):
         .tutorial-border[hidden] { opacity: 0; visibility: hidden; }
         .tutorial-focus-ring {
           position: fixed;
-          border: 2px solid var(--accent);
+          border: 2px solid var(--acc);
           border-radius: 4px;
-          box-shadow: 0 0 0 0 var(--accent);
+          box-shadow: 0 0 0 0 var(--acc);
           pointer-events: none;
           z-index: 10001;
           animation: tutorial-pulse 2s ease-in-out infinite;
@@ -1344,23 +1362,23 @@ def on_goto_press(self, sender=None):
         }
         .tutorial-focus-ring[hidden] { opacity: 0; visibility: hidden; }
         @keyframes tutorial-pulse {
-          0% { box-shadow: 0 0 0 0 var(--accent); }
-          50% { box-shadow: 0 0 0 10px var(--accent); }
-          100% { box-shadow: 0 0 0 0 var(--accent); }
+          0% { box-shadow: 0 0 0 0 var(--acc); }
+          50% { box-shadow: 0 0 0 10px var(--acc); }
+          100% { box-shadow: 0 0 0 0 var(--acc); }
         }
         .tutorial-card {
           position: fixed;
           z-index: 10002;
-          background: var(--panel);
-          border: 1px solid var(--line);
+          background: var(--tut-bg);
+          border: 1px solid var(--tut-line);
           border-radius: 8px;
           padding: 12px 16px;
           max-width: 340px;
-          box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+          box-shadow: 0 8px 28px rgba(8, 10, 14, 0.32);
           pointer-events: auto;
           font-size: 13px;
           line-height: 1.5;
-          color: var(--ink);
+          color: var(--tut-ink);
           transition: left 0.35s cubic-bezier(0.4, 0, 0.2, 1), top 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease, transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
         }
         .tutorial-card[hidden] { display: none !important; }
@@ -1376,19 +1394,22 @@ def on_goto_press(self, sender=None):
         .tutorial-step-title { font-weight: 600; margin: 0 0 6px; font-size: 14px; }
         .tutorial-step-body { margin: 0 0 10px; }
         .tutorial-progress {
-          font-size: 11px; color: var(--mute); margin: 0 0 8px; text-transform: uppercase; letter-spacing: 0.06em;
+          font-size: 11px; color: var(--tut-mute); margin: 0 0 8px; text-transform: uppercase; letter-spacing: 0.06em;
           display: flex; align-items: center; gap: 4px;
         }
-        .tutorial-step-num, .tutorial-step-total { font-weight: 600; color: var(--accent); }
+        .tutorial-step-num, .tutorial-step-total { font-weight: 600; color: var(--tut-accent); }
         .tutorial-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
         .tutorial-btn {
           border: 1px solid transparent; border-radius: 6px; padding: 6px 12px;
           font-size: 12px; cursor: pointer; pointer-events: auto;
         }
-        .tutorial-btn-primary { background: var(--accent); color: #fff; }
+        .tutorial-btn-primary { background: var(--acc); color: var(--acc-ink); }
         .tutorial-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
         .tutorial-btn-secondary { background: var(--panel-2); color: var(--ink); border-color: var(--line); }
         .tutorial-btn-quiet { background: transparent; color: var(--mute); }
+        /* Only the light tutorial popover switches the secondary buttons to its palette. */
+        .tutorial-card .tutorial-btn-secondary { background: var(--tut-bg-2); color: var(--tut-ink); border-color: var(--tut-line); }
+        .tutorial-card .tutorial-btn-quiet { color: var(--tut-mute); }
         .tutorial-close {
           position: absolute;
           top: 8px;
@@ -1396,10 +1417,10 @@ def on_goto_press(self, sender=None):
           z-index: 10003;
           width: 26px;
           height: 26px;
-          border: 1px solid var(--line);
+          border: 1px solid var(--tut-line);
           border-radius: 6px;
-          background: var(--panel-2);
-          color: var(--mute);
+          background: var(--tut-bg-2);
+          color: var(--tut-mute);
           cursor: pointer;
           pointer-events: auto;
           display: flex;
@@ -1408,7 +1429,7 @@ def on_goto_press(self, sender=None):
           padding: 0;
         }
         .tutorial-close svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-        .tutorial-close:hover { color: var(--ink); border-color: var(--ink); }
+        .tutorial-close:hover { color: var(--tut-ink); border-color: var(--tut-accent); }
 
         .tutorial-gate {
           position: fixed; inset: 0; z-index: 10100;
@@ -1420,17 +1441,17 @@ def on_goto_press(self, sender=None):
         }
         .tutorial-gate-card {
           position: relative; z-index: 1;
-          background: var(--panel); border: 1px solid var(--line);
+          background: var(--tut-bg); border: 1px solid var(--tut-line);
           border-radius: 12px; padding: 28px 32px;
-          max-width: 460px; width: 88vw; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
-          color: var(--ink);
+          max-width: 460px; width: 88vw; box-shadow: 0 12px 40px rgba(8, 10, 14, 0.22);
+          color: var(--tut-ink);
         }
         .tutorial-gate-head h2 { margin: 0 0 12px; font-size: 18px; }
         .tutorial-gate-body p { margin: 0 0 10px; line-height: 1.6; font-size: 14px; }
         .tutorial-gate-foot { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
         .tutorial-gate-btn { border: 1px solid transparent; border-radius: 8px; padding: 8px 16px; font-size: 13px; cursor: pointer; }
-        .tutorial-gate-btn-primary { background: var(--accent); color: #fff; }
-        .tutorial-gate-btn-quiet { background: var(--panel-2); color: var(--mute); border-color: var(--line); }
+        .tutorial-gate-btn-primary { background: var(--acc); color: var(--acc-ink); }
+        .tutorial-gate-btn-quiet { background: var(--tut-bg-2); color: var(--tut-mute); border-color: var(--tut-line); }
         .tutorial-gate-btn-quiet:disabled { opacity: 0.45; cursor: not-allowed; }
 
         .tutorial-complete { max-width: 420px; }
