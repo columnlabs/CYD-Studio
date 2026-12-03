@@ -84,6 +84,18 @@ if (!html.includes('recoverList')) {
   problems.push('project list must recover orphaned cyd-project records');
 }
 
+// Empty storage must stay empty. Home renders an in-memory default model, so
+// autosave must never persist it as a project or as a legacy blob.
+if (html.includes("localStorage.setItem('cyd-studio'")) {
+  problems.push('autosave must not persist the in-memory Home default as a project');
+}
+if (!html.includes('isPristineLegacy')) {
+  problems.push('legacy migration must discard the pristine default project blob');
+}
+if (!html.includes('id="home-empty"') || !html.includes('No projects here')) {
+  problems.push('home must render an empty-projects state');
+}
+
 // Board files that are not part of the frozen framework must be deployed too.
 if (!html.includes("files.push(['st7789.py'")) {
   problems.push('deployment must ship st7789.py when the board uses ST7789');

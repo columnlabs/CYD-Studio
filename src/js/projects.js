@@ -116,15 +116,9 @@ const Projects = (() => {
 
   // Called frequently by Canvas.render/Images.save/AppCode input.
   const autosave = () => {
-    if (!currentId) {
-      // Legacy fallback for a pre-projects install. Never overwrite an existing
-      // legacy project with the default in-memory state shown on Home.
-      try {
-        if (!localStorage.getItem(OLD_PROJECT)) localStorage.setItem(OLD_PROJECT, JSON.stringify(State.data.S));
-      } catch { /* quota */ }
-      Utils.markSaved();
-      return;
-    }
+    // Home shows an in-memory default model but has no open project. Persisting
+    // it here used to manufacture a project the user never created.
+    if (!currentId) { Utils.markSaved(); return; }
     saveCurrent(true);
     Utils.markSaved();
   };
@@ -151,6 +145,8 @@ const Projects = (() => {
   };
 
   const openProjectData = (data, id) => {
+    // Never open the editor without a real project; send the user Home instead.
+    if (!id) { showHome(); return; }
     const project = data?.project || data?.S || data;
     const images = data?.images || {};
     const app = typeof data?.app === 'string' ? data.app : AppCode.DEFAULT;
@@ -610,6 +606,16 @@ const Projects = (() => {
     return found;
   };
 
+  /** True when a legacy blob is only the untouched in-memory Home default. */
+  const isPristineLegacy = (project) => {
+    if (!project || typeof project !== 'object') return false;
+    const name = String(project.name || '').trim();
+    if (name && name !== 'Untitled project') return false;
+    if ((project.nodes || []).length) return false;
+    const pages = Array.isArray(project.pages) ? project.pages : [];
+    return pages.every((page) => !page || !Array.isArray(page.nodes) || page.nodes.length === 0);
+  };
+
   const migrateLegacy = () => {
     const old = localStorage.getItem(OLD_PROJECT);
     const hasList = localStorage.getItem(LIST_KEY);
@@ -628,6 +634,13 @@ const Projects = (() => {
     if (old) {
       try {
         const project = JSON.parse(old);
+        // Older builds wrote the default Home model into the legacy key on
+        // every render. It is not a saved project, so drop it instead of
+        // migrating it into the list.
+        if (isPristineLegacy(project)) {
+          try { localStorage.removeItem(OLD_PROJECT); } catch { /* ignore */ }
+          return;
+        }
         const images = readJSON(OLD_IMAGES, {});
         const app = localStorage.getItem(OLD_APP) || AppCode.DEFAULT;
         const id = uid();

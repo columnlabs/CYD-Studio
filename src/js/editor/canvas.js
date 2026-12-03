@@ -356,7 +356,7 @@ const Canvas = (() => {
     Toolbar.syncSelection();
 
     if (typeof Projects !== 'undefined' && Projects.autosave) Projects.autosave();
-    else { try { localStorage.setItem('cyd-studio', JSON.stringify(S)); } catch { /* quota */ } Utils.markSaved(); }
+    else Utils.markSaved();
   };
 
   return { init, render, nodeElement, overlayElement, elementOf, setZoom, fitZoom, scheduleFit };
