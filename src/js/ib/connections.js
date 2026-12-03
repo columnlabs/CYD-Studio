@@ -62,10 +62,10 @@ const IBConnections = (() => {
         <div class="ib-popover-title">New Connection</div>
         <div class="ib-pop-row">
           <label>Connection</label>
-          <select id="ibp-kind">
-            <option value="outlet"${kind === 'outlet' ? ' selected' : ''}>Outlet</option>
-            <option value="action"${kind === 'action' ? ' selected' : ''}>Action</option>
-          </select>
+          <div class="ib-radio-group" role="radiogroup" aria-label="Connection type">
+            <label class="ib-radio"><input type="radio" name="ibp-kind" value="outlet"${kind === 'outlet' ? ' checked' : ''}><span>Outlet</span></label>
+            <label class="ib-radio"><input type="radio" name="ibp-kind" value="action"${kind === 'action' ? ' checked' : ''}><span>Action</span></label>
+          </div>
         </div>
         <div class="ib-pop-row">
           <label>Object</label>
@@ -98,10 +98,14 @@ const IBConnections = (() => {
           <button id="ibp-connect" class="pri">Connect</button>
         </div>`;
 
-      Utils.$('#ibp-kind')?.addEventListener('change', (e) => renderBody(e.target.value));
+      pop.querySelectorAll('input[name="ibp-kind"]').forEach((radio) => {
+        radio.addEventListener('change', (e) => {
+          if (e.target.checked) renderBody(e.target.value);
+        });
+      });
       Utils.$('#ibp-cancel')?.addEventListener('click', closePopover);
       Utils.$('#ibp-connect')?.addEventListener('click', () => {
-        const k = Utils.$('#ibp-kind').value;
+        const k = pop.querySelector('input[name="ibp-kind"]:checked')?.value || 'action';
         const name = (Utils.$('#ibp-name').value || '').trim().replace(/\W+/g, '_');
         if (!name || !/^[A-Za-z_]\w*$/.test(name)) {
           Utils.st('Enter a valid Python identifier');

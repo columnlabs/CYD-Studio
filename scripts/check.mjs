@@ -80,6 +80,21 @@ if (html.includes('window[module]')) {
 if (!html.includes('Projects.scheduleAutosave')) {
   problems.push('State.commit must schedule a project autosave');
 }
+
+// Connection kind only has two choices; keep it a radio group so both options
+// are readable at a glance (especially during the tutorial).
+if (!html.includes('class="ib-radio-group"') || !html.includes('name="ibp-kind"')) {
+  problems.push('connection popover must use an Action/Outlet radio group');
+}
+if (html.includes('id="ibp-kind"')) {
+  problems.push('connection popover must not fall back to an Action/Outlet select');
+}
+
+// The tutorial must reuse mask holes and coalesce updates; otherwise its
+// MutationObserver reacts to its own writes and spins every frame.
+if (!html.includes('syncMaskHoles') || !html.includes('scheduleUpdate')) {
+  problems.push('tutorial overlay must cache layout and coalesce updates');
+}
 if (!html.includes('recoverList')) {
   problems.push('project list must recover orphaned cyd-project records');
 }
