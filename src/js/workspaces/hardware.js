@@ -3,54 +3,6 @@
  * pin-out map, pin conflict detection, and touch calibration.
  */
 const Hardware = (() => {
-  const PROFILES = [
-    {
-      id: 'ESP32-2432S028R',
-      name: 'CYD 2.8" (ESP32-2432S028R)',
-      res: '320×240',
-      display: 'ILI9341 (SPI)',
-      ctrl: 'ili9341',
-      touch: 'XPT2046 (Resistive SPI)',
-      pins: { tft_mosi: 13, tft_miso: 12, tft_sck: 14, tft_cs: 15, tft_dc: 2, tft_bl: 21, touch_cs: 33, touch_irq: 36, rgb_r: 4, rgb_g: 16, rgb_b: 17, ldr: 34, speaker: 26, sd_cs: 5 }
-    },
-    {
-      id: 'ESP32-2432S028',
-      name: 'CYD 2.8" (ESP32-2432S028, ST7789)',
-      res: '320×240',
-      display: 'ST7789 (SPI)',
-      ctrl: 'st7789',
-      touch: 'XPT2046 (Resistive SPI)',
-      pins: { tft_mosi: 13, tft_miso: 12, tft_sck: 14, tft_cs: 15, tft_dc: 2, tft_bl: 21, touch_cs: 33, touch_irq: 36, rgb_r: 4, rgb_g: 16, rgb_b: 17, ldr: 34, speaker: 26, sd_cs: 5 }
-    },
-    {
-      id: 'ESP32-2432S028R-2USB',
-      name: 'CYD 2.8" Dual-USB (ST7789)',
-      res: '320×240',
-      display: 'ST7789 (SPI)',
-      ctrl: 'st7789',
-      touch: 'XPT2046 (Resistive SPI)',
-      pins: { tft_mosi: 13, tft_miso: 12, tft_sck: 14, tft_cs: 15, tft_dc: 2, tft_bl: 21, touch_cs: 33, touch_irq: 36, rgb_r: 4, rgb_g: 16, rgb_b: 17, ldr: 34, speaker: 26, sd_cs: 5 }
-    },
-    {
-      id: 'ESP32-2432S032C',
-      name: 'CYD 3.2" Capacitive',
-      res: '320×240',
-      display: 'ST7789 (SPI)',
-      ctrl: 'st7789',
-      touch: 'GT911 (I2C)',
-      pins: { tft_mosi: 13, tft_miso: 12, tft_sck: 14, tft_cs: 15, tft_dc: 2, tft_bl: 27, touch_sda: 33, touch_scl: 32, rgb_r: 4, rgb_g: 16, rgb_b: 17, sd_cs: 5 }
-    },
-    {
-      id: 'CUSTOM',
-      name: 'Custom ESP32 Board',
-      res: '320×240',
-      display: 'ILI9341 (SPI)',
-      ctrl: 'ili9341',
-      touch: 'XPT2046',
-      pins: { tft_mosi: 23, tft_miso: 19, tft_sck: 18, tft_cs: 5, tft_dc: 16, tft_bl: 4 }
-    }
-  ];
-
   let bound = false;
 
   const esc = (v) => Utils.esc(String(v ?? ''));
@@ -60,7 +12,10 @@ const Hardware = (() => {
     if (!S) return {};
     if (!S.board || typeof S.board !== 'object') S.board = State.defaultBoard();
     if (!S.board.profile) S.board.profile = 'ESP32-2432S028R';
-    if (!S.board.pins) S.board.pins = { ...PROFILES[0].pins };
+    if (!S.board.pins) {
+      const prof = BoardRegistry.byId(S.board.profile);
+      S.board.pins = prof ? BoardRegistry.studioPins(prof) : { tft_mosi: 13, tft_miso: 12, tft_sck: 14, tft_cs: 15, tft_dc: 2, tft_bl: 21, touch_cs: 33, touch_irq: 36, rgb_r: 4, rgb_g: 16, rgb_b: 17, ldr: 34, speaker: 26, sd_cs: 5 };
+    }
     if (!S.board.peripherals) S.board.peripherals = { rgb: true, ldr: true, sd: false, speaker: false, i2c: false };
     return S.board;
   };
@@ -81,20 +36,34 @@ const Hardware = (() => {
   const profileById = (id) => {
     if (typeof BoardRegistry !== 'undefined') {
       const b = BoardRegistry.byId(id);
-      if (b) return { id: b.id, name: b.name, res: b.resolution.w + '\u00d7' + b.resolution.h, display: b.display.driver.toUpperCase() + ' (' + b.display.bus + ')', ctrl: b.display.driver, rot: b.display.rot || '0x60', touch: b.touch.map((t) => t.controller || 'None').join('/'), pins: b.display.pins, status: b.status, popularity: b.popularity };
+      if (b) {
+        const touchTypes = b.touch?.map(t => t.controller || 'None').join('/') || 'None';
+        return {
+          id: b.id,
+          name: b.name,
+          res: b.resolution.w + '\u00d7' + b.resolution.h,
+          display: b.display.driver.toUpperCase() + ' (' + b.display.bus + ')',
+          ctrl: b.display.driver,
+          rot: b.display.rot || '0x60',
+          touch: touchTypes,
+          pins: BoardRegistry.studioPins(b),
+          status: b.status,
+          popularity: b.popularity
+        };
+      }
     }
-    return PROFILES.find((p) => p.id.toLowerCase() === String(id || '').toLowerCase());
+    return null;
   };
 
   const renderBoards = () => {
     const host = Utils.$('#board-list');
     if (!host) return;
     const board = ensureBoard();
-    const list = (typeof BoardRegistry !== 'undefined') ? BoardRegistry.all() : PROFILES;
+    const list = (typeof BoardRegistry !== 'undefined') ? BoardRegistry.all() : [];
     host.innerHTML = list.map((p) => {
-      const res = p.resolution ? (p.resolution.w + '\u00d7' + p.resolution.h) : p.res;
-      const display = p.display ? (p.display.driver.toUpperCase() + ' (' + p.display.bus + ')') : p.display;
-      const touch = p.touch ? p.touch.map((t) => t.controller || 'None').join('/') : p.touch;
+      const res = p.resolution ? (p.resolution.w + '\u00d7' + p.resolution.h) : '320x240';
+      const display = p.display ? (p.display.driver.toUpperCase() + ' (' + p.display.bus + ')') : 'Unknown';
+      const touch = p.touch ? p.touch.map((t) => t.controller || 'None').join('/') : 'None';
       const name = p.name || p.id;
       const status = p.status === 'experimental' ? ' [experimental]' : '';
       return `
@@ -106,16 +75,14 @@ const Hardware = (() => {
     }).join('');
     host.querySelectorAll('[data-board-id]').forEach((b) => {
       b.onclick = () => {
-        const prof = (typeof BoardRegistry !== 'undefined') ? BoardRegistry.byId(b.dataset.boardId) : PROFILES.find((x) => x.id === b.dataset.boardId);
+        const prof = BoardRegistry.byId(b.dataset.boardId);
         if (!prof) return;
         board.profile = prof.id;
-        if (prof.display) board.pins = { ...prof.display.pins };
-        else if (prof.pins) board.pins = { ...prof.pins };
+        board.pins = BoardRegistry.studioPins(prof);
         if (typeof Board !== 'undefined' && Board.settings) {
           Board.settings.override = 0;
-          Board.settings.ctrl = prof.display ? prof.display.driver : prof.ctrl;
-          Board.settings.rot = prof.display ? (prof.display.rot || '0x60') : (prof.rot || '0x60');
-          try { localStorage.setItem('cyd-board', JSON.stringify(Board.settings)); } catch { /* ignore */ }
+          Board.settings.ctrl = prof.display.driver;
+          Board.settings.rot = prof.display.rot || '0x60';
         }
         if (typeof Status !== 'undefined') Status.setBoard(prof.id);
         State.commit();
@@ -144,17 +111,17 @@ const Hardware = (() => {
         <h3>Detect board</h3>
         <div>
           <button id="hw-detect-board" class="tutorial-btn tutorial-btn-primary" style="width:100%">Detect my board (runs test on device)</button>
-          <small style="color:var(--mute);display:block;margin-top:6px">Connects via USB, probes the board, and cycles through display configs until you tap \"this looks right.\"</small>
+          <small style="color:var(--mute);display:block;margin-top:6px">Connects via USB, probes the board, and cycles through display configs until you tap "this looks right."</small>
         </div>
       </div>
       <div class="cfg-group">
         <h3>Display orientation (MADCTL)</h3>
         <div>
           <label><span>Orientation</span><select id="hw-rot-select">
-            <option value="0x00"${curRot === '0x00' ? ' selected' : ''}>Portrait (0x00)</option>
-            <option value="0x60"${curRot === '0x60' ? ' selected' : ''}>Landscape (0x60)</option>
-            <option value="0xC0"${curRot === '0xC0' ? ' selected' : ''}>Portrait Inverted (0xC0)</option>
-            <option value="0xA0"${curRot === '0xA0' ? ' selected' : ''}>Landscape Inverted (0xA0)</option>
+            <option value="0x00"${curRot === '0x00' ? ' selected' : ''}>${BoardRegistry.madctlLabel(0x00)} (0x00)</option>
+            <option value="0x60"${curRot === '0x60' ? ' selected' : ''}>${BoardRegistry.madctlLabel(0x60)} (0x60)</option>
+            <option value="0xC0"${curRot === '0xC0' ? ' selected' : ''}>${BoardRegistry.madctlLabel(0xC0)} (0xC0)</option>
+            <option value="0xA0"${curRot === '0xA0' ? ' selected' : ''}>${BoardRegistry.madctlLabel(0xA0)} (0xA0)</option>
           </select></label>
           <label><span>Manual MADCTL hex</span><input type="text" id="hw-rot-hex" value="${esc(curRot)}" placeholder="0x60"></label>
         </div>
@@ -162,11 +129,11 @@ const Hardware = (() => {
       <div class="cfg-group">
         <h3>Peripherals</h3>
         <div>
-          <label><input type="checkbox" data-periph="rgb"${periph.rgb ? ' checked' : ''}> On-board RGB LED</label>
-          <label><input type="checkbox" data-periph="ldr"${periph.ldr ? ' checked' : ''}> LDR Light Sensor</label>
-          <label><input type="checkbox" data-periph="sd"${periph.sd ? ' checked' : ''}> MicroSD Card</label>
-          <label><input type="checkbox" data-periph="speaker"${periph.speaker ? ' checked' : ''}> Audio / Speaker</label>
-          <label><input type="checkbox" data-periph="i2c"${periph.i2c ? ' checked' : ''}> External I2C (CN1)</label>
+          <label><input type="checkbox" data-periph="rgb"${periph.rgb ? ' checked' : ''}> On-board RGB LED <small style="color:var(--mute)">(Not applied to generated code yet)</small></label>
+          <label><input type="checkbox" data-periph="ldr"${periph.ldr ? ' checked' : ''}> LDR Light Sensor <small style="color:var(--mute)">(Not applied to generated code yet)</small></label>
+          <label><input type="checkbox" data-periph="sd"${periph.sd ? ' checked' : ''}> MicroSD Card <small style="color:var(--mute)">(Not applied to generated code yet)</small></label>
+          <label><input type="checkbox" data-periph="speaker"${periph.speaker ? ' checked' : ''}> Audio / Speaker <small style="color:var(--mute)">(Not applied to generated code yet)</small></label>
+          <label><input type="checkbox" data-periph="i2c"${periph.i2c ? ' checked' : ''}> External I2C (CN1) <small style="color:var(--mute)">(Not applied to generated code yet)</small></label>
         </div>
       </div>
       <div class="cfg-group">
@@ -183,7 +150,7 @@ const Hardware = (() => {
         <h3>Pin assignments</h3>
         <div>
           ${Object.entries(board.pins).map(([role, gpio]) => `
-            <label><span>${esc(role)}</span><input type="number" data-pin="${esc(role)}" value="${esc(gpio)}"></label>
+            <label><span>${esc(role)}</span><input type="number" data-pin="${esc(role)}" value="${gpio === '' || gpio == null ? '' : esc(gpio)}"></label>
           `).join('')}
         </div>
       </div>
@@ -238,7 +205,8 @@ const Hardware = (() => {
     });
     host.querySelectorAll('[data-pin]').forEach((el) => {
       el.onchange = () => {
-        board.pins[el.dataset.pin] = parseInt(el.value, 10) || 0;
+        const val = el.value.trim();
+        board.pins[el.dataset.pin] = val === '' ? null : parseInt(val, 10);
         State.commit();
         renderPinout();
       };
@@ -248,7 +216,6 @@ const Hardware = (() => {
       if (typeof Board !== 'undefined' && Board.settings) {
         Board.settings.override = 1;
         Board.settings.rot = rotSelect.value;
-        try { localStorage.setItem('cyd-board', JSON.stringify(Board.settings)); } catch { /* ignore */ }
       }
       const hexInput = Utils.$('#hw-rot-hex');
       if (hexInput) hexInput.value = rotSelect.value;
@@ -260,7 +227,6 @@ const Hardware = (() => {
       if (typeof Board !== 'undefined' && Board.settings) {
         Board.settings.override = 1;
         Board.settings.rot = rotHex.value;
-        try { localStorage.setItem('cyd-board', JSON.stringify(Board.settings)); } catch { /* ignore */ }
       }
       State.commit();
       Utils.st('MADCTL set to ' + rotHex.value);
@@ -284,7 +250,7 @@ const Hardware = (() => {
     const board = ensureBoard();
     const conflicts = detectConflicts(board.pins);
     host.innerHTML = Object.entries(board.pins).map(([role, gpio]) => `
-      <div class="pinout-row"><code>GPIO ${esc(gpio)}</code><span>${esc(role)}</span></div>
+      <div class="pinout-row"><code>GPIO ${gpio ?? ''}</code><span>${esc(role)}</span></div>
     `).join('');
     if (confEl) {
       confEl.innerHTML = conflicts.length
@@ -304,5 +270,5 @@ const Hardware = (() => {
     bound = true;
   };
 
-  return { PROFILES, profileById, init, render };
+  return { profileById, init, render };
 })();
