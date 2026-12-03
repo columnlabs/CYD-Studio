@@ -871,6 +871,7 @@ const Serial = (() => {
 
   return {
     init, connect, run, stop, sync, syncNow, deploy: syncNow, reboot, hardReset,
+    interrupt, enterRaw, rawExec, leaveRaw,
     fit, ensureTerm, showConsole, listDeviceFiles, refreshPreview: schedulePreview,
     preview: computePreview, crc32,
     get running() { return !!activeRun; },

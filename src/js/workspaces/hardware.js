@@ -78,29 +78,43 @@ const Hardware = (() => {
     return conflicts;
   };
 
-  const profileById = (id) => PROFILES.find((p) => p.id.toLowerCase() === String(id || '').toLowerCase());
+  const profileById = (id) => {
+    if (typeof BoardRegistry !== 'undefined') {
+      const b = BoardRegistry.byId(id);
+      if (b) return { id: b.id, name: b.name, res: b.resolution.w + '\u00d7' + b.resolution.h, display: b.display.driver.toUpperCase() + ' (' + b.display.bus + ')', ctrl: b.display.driver, rot: b.display.rot || '0x60', touch: b.touch.map((t) => t.controller || 'None').join('/'), pins: b.display.pins, status: b.status, popularity: b.popularity };
+    }
+    return PROFILES.find((p) => p.id.toLowerCase() === String(id || '').toLowerCase());
+  };
 
   const renderBoards = () => {
     const host = Utils.$('#board-list');
     if (!host) return;
     const board = ensureBoard();
-    host.innerHTML = PROFILES.map((p) => `
+    const list = (typeof BoardRegistry !== 'undefined') ? BoardRegistry.all() : PROFILES;
+    host.innerHTML = list.map((p) => {
+      const res = p.resolution ? (p.resolution.w + '\u00d7' + p.resolution.h) : p.res;
+      const display = p.display ? (p.display.driver.toUpperCase() + ' (' + p.display.bus + ')') : p.display;
+      const touch = p.touch ? p.touch.map((t) => t.controller || 'None').join('/') : p.touch;
+      const name = p.name || p.id;
+      const status = p.status === 'experimental' ? ' [experimental]' : '';
+      return `
       <button class="${String(board.profile).toLowerCase() === p.id.toLowerCase() ? ' on' : ''}" data-board-id="${esc(p.id)}">
-        <b>${esc(p.name)}</b>
-        <small>${esc(p.res)} · ${esc(p.display)}</small>
-        <small>${esc(p.touch)}</small>
-      </button>`).join('');
+        <b>${esc(name)}${esc(status)}</b>
+        <small>${esc(res)} \u00b7 ${esc(display)}</small>
+        <small>${esc(touch)}</small>
+      </button>`;
+    }).join('');
     host.querySelectorAll('[data-board-id]').forEach((b) => {
       b.onclick = () => {
-        const prof = PROFILES.find((x) => x.id === b.dataset.boardId);
+        const prof = (typeof BoardRegistry !== 'undefined') ? BoardRegistry.byId(b.dataset.boardId) : PROFILES.find((x) => x.id === b.dataset.boardId);
         if (!prof) return;
         board.profile = prof.id;
-        board.pins = { ...prof.pins };
-        // A manual controller choice in the old Board panel must not keep
-        // overriding the profile the user just selected (e.g. ST7789 vs ILI9341).
+        if (prof.display) board.pins = { ...prof.display.pins };
+        else if (prof.pins) board.pins = { ...prof.pins };
         if (typeof Board !== 'undefined' && Board.settings) {
           Board.settings.override = 0;
-          Board.settings.ctrl = prof.ctrl;
+          Board.settings.ctrl = prof.display ? prof.display.driver : prof.ctrl;
+          Board.settings.rot = prof.display ? (prof.display.rot || '0x60') : (prof.rot || '0x60');
           try { localStorage.setItem('cyd-board', JSON.stringify(Board.settings)); } catch { /* ignore */ }
         }
         if (typeof Status !== 'undefined') Status.setBoard(prof.id);
@@ -123,8 +137,28 @@ const Hardware = (() => {
     const board = ensureBoard();
     const periph = board.peripherals || {};
     const cal = board.touchCal || { xMin: 200, xMax: 3800, yMin: 200, yMax: 3800 };
+    const curRot = (typeof Board !== 'undefined' && Board.settings) ? (Board.settings.rot || '0x60') : '0x60';
 
     host.innerHTML = `
+      <div class="cfg-group">
+        <h3>Detect board</h3>
+        <div>
+          <button id="hw-detect-board" class="tutorial-btn tutorial-btn-primary" style="width:100%">Detect my board (runs test on device)</button>
+          <small style="color:var(--mute);display:block;margin-top:6px">Connects via USB, probes the board, and cycles through display configs until you tap \"this looks right.\"</small>
+        </div>
+      </div>
+      <div class="cfg-group">
+        <h3>Display orientation (MADCTL)</h3>
+        <div>
+          <label><span>Orientation</span><select id="hw-rot-select">
+            <option value="0x00"${curRot === '0x00' ? ' selected' : ''}>Portrait (0x00)</option>
+            <option value="0x60"${curRot === '0x60' ? ' selected' : ''}>Landscape (0x60)</option>
+            <option value="0xC0"${curRot === '0xC0' ? ' selected' : ''}>Portrait Inverted (0xC0)</option>
+            <option value="0xA0"${curRot === '0xA0' ? ' selected' : ''}>Landscape Inverted (0xA0)</option>
+          </select></label>
+          <label><span>Manual MADCTL hex</span><input type="text" id="hw-rot-hex" value="${esc(curRot)}" placeholder="0x60"></label>
+        </div>
+      </div>
       <div class="cfg-group">
         <h3>Peripherals</h3>
         <div>
@@ -209,6 +243,38 @@ const Hardware = (() => {
         renderPinout();
       };
     });
+    const rotSelect = Utils.$('#hw-rot-select');
+    if (rotSelect) rotSelect.onchange = () => {
+      if (typeof Board !== 'undefined' && Board.settings) {
+        Board.settings.override = 1;
+        Board.settings.rot = rotSelect.value;
+        try { localStorage.setItem('cyd-board', JSON.stringify(Board.settings)); } catch { /* ignore */ }
+      }
+      const hexInput = Utils.$('#hw-rot-hex');
+      if (hexInput) hexInput.value = rotSelect.value;
+      State.commit();
+      Utils.st('Display orientation: ' + rotSelect.options[rotSelect.selectedIndex].text);
+    };
+    const rotHex = Utils.$('#hw-rot-hex');
+    if (rotHex) rotHex.onchange = () => {
+      if (typeof Board !== 'undefined' && Board.settings) {
+        Board.settings.override = 1;
+        Board.settings.rot = rotHex.value;
+        try { localStorage.setItem('cyd-board', JSON.stringify(Board.settings)); } catch { /* ignore */ }
+      }
+      State.commit();
+      Utils.st('MADCTL set to ' + rotHex.value);
+    };
+    const detectBtn = Utils.$('#hw-detect-board');
+    if (detectBtn) detectBtn.onclick = () => {
+      if (typeof BoardWizard !== 'undefined' && BoardWizard.launch) {
+        BoardWizard.launch();
+      } else if (typeof Serial !== 'undefined' && Serial.connect) {
+        Serial.connect().then(() => { Utils.st('Connected.'); }).catch((err) => { Utils.st('Connect failed: ' + (err?.message || err)); });
+      } else {
+        Utils.st('Serial unavailable in this browser');
+      }
+    };
   };
 
   const renderPinout = () => {

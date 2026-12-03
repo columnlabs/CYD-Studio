@@ -1,6 +1,6 @@
 /** Board-specific lv_config.py settings and their editor. */
 const Board = (() => {
-  const settings = { ctrl: 'ili9341', override: 0, rot: '0x80', bgr: 1, swap: 1, cal: 0 };
+  const settings = { ctrl: 'ili9341', override: 0, rot: '0x60', bgr: 1, swap: 1, cal: 0 };
 
   const init = () => {
     try { Object.assign(settings, JSON.parse(localStorage.getItem('cyd-board'))); } catch { /* ignore */ }
@@ -13,12 +13,23 @@ const Board = (() => {
     const prof = profile && typeof Hardware !== 'undefined' && Hardware.profileById
       ? Hardware.profileById(profile)
       : null;
-    return prof?.ctrl || settings.ctrl;
+    return prof?.ctrl || prof?.display?.driver || settings.ctrl;
+  };
+
+  /** Board profile owns the rotation until the user picks one by hand. */
+  const effectiveRot = () => {
+    if (settings.override) return settings.rot;
+    const profile = State?.data?.S?.board?.profile;
+    const prof = profile && typeof Hardware !== 'undefined' && Hardware.profileById
+      ? Hardware.profileById(profile)
+      : null;
+    return prof?.rot || prof?.display?.rot || settings.rot;
   };
 
   const generate = () => {
     const sb = typeof State !== 'undefined' && State.data.S?.board;
     const controller = effectiveController();
+    const rot = effectiveRot();
     const pins = sb?.pins || {};
     const mosi = pins.tft_mosi ?? 13, miso = pins.tft_miso ?? 12, sck = pins.tft_sck ?? 14;
     const cs = pins.tft_cs ?? 15, dc = pins.tft_dc ?? 2, bl = pins.tft_bl ?? 21, tcs = pins.touch_cs ?? 33;
@@ -45,7 +56,7 @@ import task_handler
 
 DISPLAY_WIDTH = const(${W})
 DISPLAY_HEIGHT = const(${H})
-_DISPLAY_ROT = const(${settings.rot})
+_DISPLAY_ROT = const(${rot})
 _DISPLAY_BGR = const(${settings.bgr})
 _DISPLAY_RGB565_BYTE_SWAP = const(${settings.swap})
 

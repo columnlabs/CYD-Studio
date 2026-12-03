@@ -112,6 +112,8 @@ const Commands = (() => {
 
     { id: 'connect', title: 'Connect board', group: 'Run', icon: 'plug',
       keywords: 'serial repl usb port', run: () => click('#connect-btn') },
+    { id: 'detect-board', title: 'Detect board', group: 'Hardware', icon: 'search',
+      keywords: 'detect probe board setup wizard', run: () => { if (typeof Workspaces !== 'undefined') Workspaces.activate('hardware'); const btn = document.getElementById('hw-detect-board'); if (btn) btn.click(); } },
     { id: 'run', title: 'Run on board', group: 'Run', icon: 'play',
       keywords: 'deploy reset sync', run: () => click('#ib-run-btn') },
     { id: 'deploy', title: 'Sync files to board', group: 'Run', icon: 'deploy',

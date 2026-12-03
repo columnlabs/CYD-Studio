@@ -334,7 +334,7 @@ def on_button_press(self, sender=None):
       id: 'sync-code',
       title: 'Sync your code',
       spotlight: false,
-      instruction: 'Run the project: click Run to connect, sync files, hard-reset the board, and stream boot output. If you don\u2019t have a board, click "No board? Skip" below \u2014 the step is still marked understood.',
+      instruction: 'Run the project: click Run to connect, sync files, hard-reset the board, and stream boot output. This opens a REPL to the Micropython shell on your board, like any other Micropython IDE has. If you don\u2019t have a board, click "No board? Skip" below \u2014 the step is still marked understood.',
       prepare: null,
       containers: [() => $$('.topbar')],
       focuses: [() => $$('#ib-run-btn')],
