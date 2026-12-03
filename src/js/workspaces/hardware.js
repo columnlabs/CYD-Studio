@@ -144,6 +144,7 @@ const Hardware = (() => {
           <label><span>Y Min</span><input type="number" data-cal="yMin" value="${cal.yMin}"></label>
           <label><span>Y Max</span><input type="number" data-cal="yMax" value="${cal.yMax}"></label>
           <button id="hw-cal-reset" style="align-self:end">Reset default</button>
+          <small style="color:var(--mute);display:block;margin-top:4px">(Not applied to generated code yet)</small>
         </div>
       </div>
       <div class="cfg-group">
