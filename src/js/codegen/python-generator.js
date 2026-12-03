@@ -405,10 +405,12 @@ const PythonCodegen = (() => {
 
   const assetSource = () => projectFiles().find(([name]) => name === 'assets.py')[1];
 
-  /** Refresh the Generated tab's file picker and code view. */
+  /** Refresh the legacy generated-code preview when that dock exists. */
   const showGenerated = () => {
-    const generated = generateFiles();
     const select = Utils.$('#fsel');
+    const code = Utils.$('#code');
+    if (!select || !code) return;
+    const generated = generateFiles();
     const names = Object.keys(generated);
     const previous = select.value;
     if (select.options.length !== names.length ||
@@ -416,11 +418,12 @@ const PythonCodegen = (() => {
       select.replaceChildren(...names.map((name) => new Option(name)));
     }
     select.value = names.includes(previous) ? previous : 'ui.py';
-    Utils.$('#code').textContent = generated[select.value];
+    code.textContent = generated[select.value];
   };
 
   const init = () => {
-    Utils.$('#fsel').onchange = showGenerated;
+    const select = Utils.$('#fsel');
+    if (select) select.onchange = showGenerated;
   };
 
   return {

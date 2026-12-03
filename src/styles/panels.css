@@ -210,28 +210,13 @@
 .dock-toggle:hover { color: var(--ink); background: transparent; }
 .dock-toggle .ico { color: var(--acc); }
 
-.tabs {
-  display: flex;
-  align-items: center;
-  gap: 2px;
+.dock-sync-state {
   min-width: 0;
-  flex: 1 1 auto;
-  overflow: auto;
-}
-
-.tabs button, .tabs select {
-  min-height: 26px;
-  height: 26px;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: var(--mute);
-  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 11px;
 }
-.tabs button:hover, .tabs select:hover { color: var(--ink); background: var(--panel-2); }
-.tabs button.on { color: var(--acc); background: var(--acc-soft); }
-.tabs select { width: auto; max-width: 160px; font-family: "JetBrains Mono", ui-monospace, monospace; }
 
 .dock-actions {
   display: flex;
@@ -241,34 +226,52 @@
 }
 .dock-actions button { min-height: 26px; height: 26px; padding: 0 8px; font-size: 11px; }
 
+/* Console-only dock: the body fills the grid track and the terminal fills the
+   body, so splitter changes are visible immediately. No fixed heights. */
 .dock-body {
   min-height: 0;
-  height: 200px;
-  overflow: auto;
+  overflow: hidden;
   background: var(--code);
+  display: flex;
+  flex-direction: column;
 }
 
-.output-dock.collapsed .dock-body { height: 0; }
+.console-view {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  overflow: hidden;
+}
 
-.dock-body pre, .dock-body textarea {
-  margin: 0;
+.console-toolbar {
+  flex: 0 0 auto;
+  margin-bottom: 6px;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.console-run-status {
+  font-size: 11px;
+  min-width: 0;
+}
+
+#term-wrap {
+  flex: 1 1 0;
+  min-height: 0;
   width: 100%;
-  min-height: 100%;
-  padding: 12px 14px;
-  border: 0;
-  background: transparent;
-  color: #d4d4d8;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 11.5px;
-  line-height: 1.6;
-  font-variant-numeric: tabular-nums;
-  white-space: pre;
-  overflow: auto;
-  resize: none;
+  overflow: hidden;
+  background: #111114;
+  border: 1px solid var(--line-soft);
 }
 
-.dock-body textarea { white-space: pre-wrap; min-height: 160px; }
-.dock-body > div { padding: 10px 14px; }
+#term {
+  width: 100%;
+  height: 100%;
+}
+
 .dock-body .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 
 /* Command palette */

@@ -216,7 +216,7 @@ const CodeWorkspace = (() => {
           </div>`).join('')
       : '<div class="hint" style="padding:8px">No problems detected.</div>';
 
-    ['#problem-list', '#problems', '#code-problems-panel'].forEach((sel) => {
+    ['#problem-list', '#code-problems-panel'].forEach((sel) => {
       const el = Utils.$(sel);
       if (!el) return;
       el.innerHTML = html;

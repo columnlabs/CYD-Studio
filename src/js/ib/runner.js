@@ -1,11 +1,13 @@
 /**
- * Problems + one-click Run: validate the Interface Builder model, regenerate
- * the wiring/screens, deploy incrementally over Web Serial, hard-reset with
- * machine.reset(), and turn device tracebacks into clickable `ctl_*.py:line` links.
+ * Problems + one-click Run: validate the project, regenerate wiring/screens,
+ * then hand off to Serial.run() (connect -> double interrupt -> sync -> hard
+ * reset -> reconnect and stream boot output). Stop interrupts without syncing.
  */
 const IBRunner = (() => {
   let busy = false;
   let bound = false;
+  let restoreTimer = null;
+  let traceTimers = [];
 
   const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -14,11 +16,49 @@ const IBRunner = (() => {
     if (el) el.innerHTML = html;
   };
 
+  const LABELS = {
+    idle: 'Run',
+    connecting: 'Connecting…',
+    interrupting: 'Interrupting…',
+    syncing: 'Syncing…',
+    resetting: 'Resetting…',
+    reconnecting: 'Reconnecting…',
+    running: 'Running…',
+    stopped: 'Stopped',
+    error: 'Run failed'
+  };
+
+  const buttonState = (state) => {
+    const button = Utils.$('#ib-run-btn');
+    if (!button) return;
+    const label = button.querySelector('span') || button;
+    if (restoreTimer) { clearTimeout(restoreTimer); restoreTimer = null; }
+    button.dataset.runState = state;
+    button.classList.toggle('busy', ['connecting', 'interrupting', 'syncing', 'resetting', 'reconnecting'].includes(state));
+    button.classList.toggle('danger', state === 'error');
+    button.title = busy ? 'Stop the current run' : 'Check, build, and deploy to board';
+    label.textContent = LABELS[state] || 'Run';
+    if (!busy && (state === 'error' || state === 'stopped')) {
+      restoreTimer = setTimeout(() => buttonState('idle'), 2500);
+    }
+  };
+
+  const stateMessage = (state, detail) => {
+    if (state === 'connecting') return detail ? 'Connected.' : 'Connecting over Web Serial…';
+    if (state === 'interrupting') return 'Interrupting the running program…';
+    if (state === 'syncing') return 'Syncing project files (hash manifest)…';
+    if (state === 'resetting') return 'Resetting the board with machine.reset()…';
+    if (state === 'reconnecting') return 'Waiting for the board to reboot…';
+    if (state === 'running') return '<span class="ok">Running</span> — watch the console for boot output.';
+    if (state === 'stopped') return 'Stopped. The board was interrupted but not reset.';
+    if (state === 'error') return '<span class="bad">Run failed:</span> ' + esc(detail);
+    return detail || '';
+  };
+
   const openConsole = () => {
     if (typeof Serial !== 'undefined' && Serial.showConsole) { Serial.showConsole(); return; }
     const dock = Utils.$('#output');
     if (dock) { dock.hidden = false; dock.classList.remove('collapsed'); }
-    if (typeof Tabs !== 'undefined') Tabs.select(6);
   };
 
   /** Collect `File "x", line N` entries from the live REPL buffer. */
@@ -66,13 +106,25 @@ const IBRunner = (() => {
     return problems || [];
   };
 
+  const scheduleTracebackRender = () => {
+    traceTimers.forEach((timer) => clearTimeout(timer));
+    traceTimers = [setTimeout(renderTracebacks, 1200), setTimeout(renderTracebacks, 3500)];
+  };
+
   const run = async () => {
-    if (busy) return;
+    // The same button is Stop while a run is active.
+    if (busy) {
+      status('Stopping the current run…');
+      if (typeof Serial !== 'undefined' && Serial.stop) await Serial.stop().catch(() => {});
+      return;
+    }
+    if (typeof Serial === 'undefined') {
+      status('<span class="bad">Web Serial is unavailable in this browser.</span>');
+      return;
+    }
+
     busy = true;
-    const button = Utils.$('#ib-run-btn');
-    const label = button?.querySelector('span');
-    const previous = label ? label.textContent : '';
-    if (label) label.textContent = 'Running…';
+    buttonState('connecting');
     try {
       status('Validating project…');
       const problems = validate();
@@ -81,6 +133,8 @@ const IBRunner = (() => {
         status(`<span class="bad">${errors.length} error${errors.length === 1 ? '' : 's'}</span> — fix them before deploying.`);
         if (typeof CodeWorkspace !== 'undefined' && CodeWorkspace.showProblems) CodeWorkspace.showProblems();
         Utils.st(errors.length + ' problem(s) block the run');
+        busy = false;
+        buttonState('error');
         return;
       }
 
@@ -92,24 +146,33 @@ const IBRunner = (() => {
       if (typeof Projects !== 'undefined' && Projects.saveCurrent) Projects.saveCurrent(false);
 
       openConsole();
-      if (typeof Serial === 'undefined') {
-        status('<span class="bad">Web Serial is unavailable in this browser.</span>');
-        return;
-      }
+      const result = await Serial.run({
+        onState: (state, detail) => {
+          buttonState(state);
+          status(stateMessage(state, detail));
+        },
+        onProgress: (progress) => {
+          if (!progress || progress.phase !== 'file') return;
+          status('Syncing ' + esc(progress.path) + ' (' + progress.index + '/' + progress.total + ')');
+        }
+      });
 
-      status('Deploying over Web Serial (incremental)…');
-      await Serial.deploy(false, { reboot: false });
-      status('Resetting board (machine.reset)…');
-      await Serial.hardReset();
-      await Utils.sleep(1200);
-      status('<span class="ok">Running</span> — watch the console for output.');
-      renderTracebacks();
+      if (result && result.cancelled) {
+        status(stateMessage('stopped'));
+      } else {
+        status(stateMessage('running'));
+        scheduleTracebackRender();
+      }
     } catch (error) {
-      status('<span class="bad">Run failed:</span> ' + esc(error.message || String(error)));
+      status(stateMessage('error', error.message || String(error)));
       Utils.st(error.message || String(error));
+      buttonState('error');
     } finally {
       busy = false;
-      if (label) label.textContent = previous || 'Run';
+      if (Utils.$('#ib-run-btn')?.dataset.runState !== 'error') buttonState('idle');
+      else {
+        restoreTimer = setTimeout(() => buttonState('idle'), 2500);
+      }
     }
   };
 
@@ -118,6 +181,7 @@ const IBRunner = (() => {
     bound = true;
     const button = Utils.$('#ib-run-btn');
     if (button) button.onclick = run;
+    buttonState('idle');
     renderTracebacks();
   };
 

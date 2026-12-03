@@ -62,8 +62,12 @@ const ProjectPanel = (() => {
       Utils.st(ok ? 'Project saved' : 'Local storage full — saved to IndexedDB');
       renderSummary();
     });
-    Utils.$('#proj-export-cyd')?.addEventListener('click', () => Utils.$('#expcyd')?.click());
-    Utils.$('#proj-export-zip')?.addEventListener('click', () => Utils.$('#zp')?.click());
+    Utils.$('#proj-export-cyd')?.addEventListener('click', () => {
+      if (typeof Tabs !== 'undefined') Tabs.exportCyd().catch(() => Utils.st('Export failed'));
+    });
+    Utils.$('#proj-export-zip')?.addEventListener('click', () => {
+      if (typeof Tabs !== 'undefined') Tabs.downloadZip();
+    });
     Utils.$('#proj-open-folder')?.addEventListener('click', () => typeof FS !== 'undefined' && FS.openFolder());
     Utils.$('#proj-save-folder')?.addEventListener('click', () => typeof FS !== 'undefined' && FS.saveFolder());
   };

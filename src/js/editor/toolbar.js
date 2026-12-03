@@ -105,12 +105,6 @@ const Toolbar = (() => {
       }
     };
 
-    const deployBoard = Utils.$('#deploy-board');
-    if (deployBoard) deployBoard.onclick = () => {
-      if (typeof Board !== 'undefined' && Board.deploy) Board.deploy();
-      else if (typeof Serial !== 'undefined' && Serial.deploy) Serial.deploy();
-      else Utils.st('Connect a board to deploy');
-    };
     // Opened for REPL only: the bottom dock stays hidden until a board connects.
     const connectBtn = Utils.$('#connect-btn');
     if (connectBtn) connectBtn.onclick = () => {

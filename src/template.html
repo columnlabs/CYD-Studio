@@ -471,67 +471,26 @@
 
   <section class="output-dock" id="output" hidden>
     <div class="dock-head">
-      <button id="drawer-toggle" class="dock-toggle" title="Toggle code drawer" aria-label="Toggle code drawer"><svg class="ico"><use href="#i-panel-bottom"/></svg><span>MicroPython</span></button>
-      <div class="tabs">
-        <button id="t1" class="on" title="Live screen code"><svg class="ico"><use href="#i-code"/></svg>Screen</button>
-        <select id="fsel" title="Generated file"></select>
-        <button id="t3" title="Event handlers">app.py</button>
-        <button id="t4" title="Entry point">main.py</button>
-        <button id="t5" title="Display config">lv_config.py</button>
-        <button id="t7" title="Image assets">assets.py</button>
-        <button id="t2" title="Project JSON">Project</button>
-        <button id="t6" title="Serial console">Console</button>
-        <button id="t8" title="Problems">Problems</button>
-      </div>
+      <button id="drawer-toggle" class="dock-toggle" title="Toggle console" aria-label="Toggle console"><svg class="ico"><use href="#i-terminal"/></svg><span>Console</span></button>
+      <span id="sync-state" class="hint dock-sync-state" title=""></span>
       <div class="dock-actions">
-        <button id="cp" title="Copy current output"><svg class="ico"><use href="#i-copy"/></svg><span>Copy</span></button>
-        <button id="zp" title="Download ZIP"><svg class="ico"><use href="#i-download"/></svg><span>ZIP</span></button>
-        <button id="deploy-board" class="btn" title="Deploy to board"><svg class="ico"><use href="#i-deploy"/></svg><span>Deploy</span></button>
+        <button id="cp" title="Copy console output"><svg class="ico"><use href="#i-copy"/></svg><span>Copy</span></button>
       </div>
     </div>
     <div class="dock-body" id="dock-body">
-      <pre id="code"></pre>
-      <div id="pj" hidden>
-        <textarea id="pjt" spellcheck="false"></textarea>
-        <div class="row" style="margin-top:6px">
-          <button id="ap">Load JSON</button>
-          <button id="expcyd" title="Export .cyd"><svg class="ico"><use href="#i-download"/></svg>.cyd</button>
-          <button id="impcyd" title="Import .cyd"><svg class="ico"><use href="#i-plus"/></svg>Import .cyd</button>
-          <input type="file" id="cydin" accept=".cyd,.zip" hidden>
-        </div>
-      </div>
-      <div id="appw" hidden>
-        <div class="row" style="margin-bottom:6px;gap:6px;align-items:center">
-          <select id="app-file" style="max-width:220px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px"><option value="app.py">app.py</option></select>
-          <button id="app-new-file" title="Create a user Python file">+ File</button>
-          <button id="app-del-file" title="Delete selected user file">Delete</button>
-          <span class="hint" style="margin-left:auto;font-size:11px">User logic preserved across visual edits</span>
-        </div>
-        <textarea id="app" spellcheck="false"></textarea>
-        <div class="row" style="margin-top:6px;gap:6px">
-          <button id="stub">Add handler stubs</button>
-        </div>
-      </div>
-      <pre id="mainpy" hidden></pre>
-      <pre id="asp" hidden></pre>
-      <div id="problems" hidden class="problems-dock"></div>
-      <div id="cfg" hidden>
-        <div id="cfgc" class="row"></div>
-        <pre id="cfgp" style="height:140px;margin-top:8px"></pre>
-      </div>
-      <div id="con" hidden>
-        <div class="row" style="margin-bottom:6px;gap:6px;align-items:center">
+      <div id="con" class="console-view">
+        <div class="row console-toolbar">
           <button id="cn" class="pri">Connect</button>
-          <button id="rs">Reset</button>
-          <button id="ir">Interrupt</button>
-          <button id="sync-files" title="Upload project files to device">Sync files</button>
+          <button id="run-stop" title="Interrupt the running program without syncing or resetting">Stop</button>
+          <button id="rs" title="Hard-reset the board">Reset</button>
+          <button id="sync-files" title="Upload changed project files using the board manifest">Sync</button>
+          <button id="sync-force" title="Upload every project file, even unchanged ones">Force resync</button>
           <button id="ls-files" title="List files on device">ls</button>
           <button id="term-clear" title="Clear terminal">Clear</button>
-          <span id="ib-run-status" class="hint" style="font-size:11px"></span>
-          <span class="hint" style="margin-left:auto;font-size:11px">WebSerial MicroPython REPL</span>
+          <span id="ib-run-status" class="hint console-run-status"></span>
         </div>
-        <div id="term-wrap" style="height:calc(var(--dock-h,200px) - 90px);min-height:120px;background:#111114;border:1px solid var(--line-soft);overflow:hidden">
-          <div id="term" style="height:100%"></div>
+        <div id="term-wrap">
+          <div id="term"></div>
         </div>
         <pre id="cout" hidden></pre>
         <div id="ib-run-traces" class="ib-run-traces" hidden></div>

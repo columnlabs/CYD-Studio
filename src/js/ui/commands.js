@@ -110,24 +110,24 @@ const Commands = (() => {
 
     { id: 'connect', title: 'Connect board', group: 'Run', icon: 'plug',
       keywords: 'serial repl usb port', run: () => click('#connect-btn') },
-    { id: 'deploy', title: 'Deploy to board', group: 'Run', icon: 'deploy',
-      run: () => { const b = Utils.$('#deploy-board'); if (b) b.click(); } },
-    { id: 'copy', title: 'Copy current output', group: 'Run', icon: 'clipboard',
+    { id: 'run', title: 'Run on board', group: 'Run', icon: 'play',
+      keywords: 'deploy reset sync', run: () => click('#ib-run-btn') },
+    { id: 'deploy', title: 'Sync files to board', group: 'Run', icon: 'deploy',
+      keywords: 'deploy upload changed', run: () => { if (typeof Serial !== 'undefined') Serial.syncNow(false).catch(() => {}); } },
+    { id: 'sync-force', title: 'Force full resync', group: 'Run', icon: 'deploy',
+      keywords: 'deploy upload all manifest', run: () => { if (typeof Serial !== 'undefined') Serial.syncNow(true).catch(() => {}); } },
+    { id: 'stop', title: 'Stop running program', group: 'Run', icon: 'stop',
+      keywords: 'interrupt ctrl-c cancel', run: () => { if (typeof Serial !== 'undefined') Serial.stop().catch(() => {}); } },
+    { id: 'copy', title: 'Copy console output', group: 'Run', icon: 'clipboard',
       run: () => click('#cp') },
     { id: 'download-zip', title: 'Download project .zip', group: 'Run', icon: 'download',
-      run: () => click('#zp') },
+      run: () => { if (typeof Tabs !== 'undefined') Tabs.downloadZip(); } },
     { id: 'export-cyd', title: 'Export .cyd project', group: 'Run', icon: 'download',
-      keywords: 'save cyd archive assets', run: () => { Tabs.select(2); click('#expcyd'); } },
+      keywords: 'save cyd archive assets', run: () => { if (typeof Tabs !== 'undefined') Tabs.exportCyd().catch(() => {}); } },
     { id: 'import-cyd', title: 'Import .cyd project', group: 'Run', icon: 'plus',
-      keywords: 'open cyd archive assets', run: () => { Tabs.select(2); click('#impcyd'); } },
+      keywords: 'open cyd archive assets', run: () => { if (typeof Tabs !== 'undefined') Tabs.importDialog(); } },
     { id: 'project-settings', title: 'Open project settings', group: 'Run', icon: 'tag',
-      run: () => { if (typeof Workspaces !== 'undefined') Workspaces.activate('project'); } },
-    { id: 'add-stubs', title: 'Add handler stubs', group: 'Run', icon: 'bolt',
-      run: () => {
-        if (typeof Workspaces !== 'undefined') Workspaces.activate('code');
-        if (typeof CodeWorkspace !== 'undefined') CodeWorkspace.openFile('app.py');
-        click('#stub');
-      } }
+      run: () => { if (typeof Workspaces !== 'undefined') Workspaces.activate('project'); } }
   ].concat(presetCommands());
 
   const find = (id) => all().find((command) => command.id === id);

@@ -78,6 +78,7 @@ task_handler.TaskHandler()
 
   const render = () => {
     const controls = Utils.$('#cfgc');
+    if (!controls) return;
     if (!controls.innerHTML) {
       controls.innerHTML = `<label>Controller <select id="bc2"><option>ili9341</option><option>st7789</option></select></label>
 <label>Rotation <select id="br"><option value="0x80">0x80 portrait</option><option value="0x40">0x40 portrait 180</option><option value="0xC0">0xC0 mirrored</option><option value="0x00">0x00 mirrored 180</option></select></label>

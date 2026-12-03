@@ -1,9 +1,15 @@
-/** Code panel tabs, JSON project loading, clipboard copy and ZIP download. */
+/**
+ * Project archive/export helpers plus the console copy action.
+ *
+ * The bottom dock is console-only now; file browsing/editing lives in the Code
+ * workspace. These functions stay here because the top bar, project workspace
+ * and command palette all share the same .cyd/zip implementation.
+ */
 const Tabs = (() => {
-  const PANELS = { 1: 'code', 2: 'pj', 3: 'appw', 4: 'mainpy', 5: 'cfg', 6: 'con', 7: 'asp', 8: 'problems' };
-  let current = 1;
+  let current = 6;
 
   const setButtonLabel = (button, message) => {
+    if (!button) return;
     const label = button.querySelector('span') || button;
     const previous = label.dataset.label || label.textContent;
     label.dataset.label = previous;
@@ -38,41 +44,15 @@ const Tabs = (() => {
     }
   };
 
+  /** Kept for callers that used to switch bottom-panel tabs; only Console exists. */
   const select = (number) => {
     current = number;
-    for (const key in PANELS) {
-      Utils.$('#' + PANELS[key]).hidden = +key !== number;
-      Utils.$('#t' + key).className = +key === number ? 'on' : '';
-    }
-    if (number === 2) Utils.$('#pjt').value = JSON.stringify(State.data.S, null, 1);
-    if (number === 4) Utils.$('#mainpy').textContent = Templates.MAIN;
-    if (number === 7) Utils.$('#asp').textContent = PythonCodegen.assetSource();
-    if (number === 5) Board.render();
-    if (number === 8) {
-      if (typeof CodeWorkspace !== 'undefined' && CodeWorkspace.renderProblems) {
-        CodeWorkspace.renderProblems();
-      } else {
-        const el = Utils.$('#problems');
-        if (el) {
-          const list = State.data.problems || [];
-          el.innerHTML = list.length
-            ? list.map((p) => `<div class="problem-row ${p.severity || 'error'}"><strong>${Utils.esc(p.file || 'project')}:${p.line || 1}</strong> ${Utils.esc(p.message || '')}</div>`).join('')
-            : '<div class="hint" style="padding:10px">No problems detected.</div>';
-        }
-      }
-    }
+    if (number !== 6) return;
+    const dock = Utils.$('#output');
+    if (dock) dock.hidden = false;
   };
 
-  const currentText = () => ({
-    1: () => Utils.$('#code').textContent,
-    2: () => Utils.$('#pjt').value,
-    3: () => AppCode.source(),
-    4: () => Templates.MAIN,
-    5: () => Board.generate(),
-    6: () => Utils.$('#cout').textContent,
-    7: () => PythonCodegen.assetSource(),
-    8: () => (State.data.problems || []).map((p) => `${p.file || 'project'}:${p.line || 1}: ${p.message || ''}`).join('\n')
-  })[current]();
+  const currentText = () => (typeof Serial !== 'undefined' && Serial.buffer ? Serial.buffer() : '');
 
   const exportCyd = async (button) => {
     State.flush();
@@ -131,7 +111,6 @@ const Tabs = (() => {
     State.commit();
     if (app !== null) {
       if (AppCode.loadApp) AppCode.loadApp(app, ufiles);
-      else { Utils.$('#app').value = app; Utils.$('#app').oninput(); }
     } else if (Object.keys(ufiles).length && AppCode.loadApp) {
       AppCode.loadApp(AppCode.getAppPy ? AppCode.getAppPy() : AppCode.DEFAULT, ufiles);
     }
@@ -139,21 +118,36 @@ const Tabs = (() => {
     Utils.st('Imported ' + file.name);
   };
 
-  const init = () => {
-    for (const key in PANELS) Utils.$('#t' + key).onclick = () => select(+key);
-
-    Utils.$('#ap').onclick = () => {
-      const button = Utils.$('#ap');
-      try {
-        State.load(Utils.$('#pjt').value);
-        State.commit();
-        setButtonLabel(button, 'Loaded');
-      } catch {
-        setButtonLabel(button, 'Invalid JSON');
-      }
+  const importDialog = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.cyd,.zip';
+    input.hidden = true;
+    input.onchange = async () => {
+      const file = input.files && input.files[0];
+      input.remove();
+      if (!file) return;
+      try { await importCyd(file); }
+      catch (error) { Utils.st('Import failed: ' + (error.message || error)); }
     };
+    document.body.appendChild(input);
+    input.click();
+  };
 
-    Utils.$('#cp').onclick = async (event) => {
+  const downloadZip = async (button) => {
+    try {
+      await saveBlob('cyd-project.zip', Zip.create(PythonCodegen.projectFiles()));
+      setButtonLabel(button, 'Downloaded');
+      Utils.st('Downloaded cyd-project.zip');
+    } catch {
+      setButtonLabel(button, 'Download failed');
+      Utils.st('Download failed');
+    }
+  };
+
+  const init = () => {
+    const copy = Utils.$('#cp');
+    if (copy) copy.onclick = async (event) => {
       const button = event.currentTarget;
       try {
         await navigator.clipboard.writeText(currentText());
@@ -163,40 +157,15 @@ const Tabs = (() => {
       }
     };
 
-    Utils.$('#zp').onclick = async (event) => {
-      const button = event.currentTarget;
-      try {
-        await saveBlob('cyd-project.zip', Zip.create(PythonCodegen.projectFiles()));
-        setButtonLabel(button, 'Downloaded');
-        Utils.st('Downloaded cyd-project.zip');
-      } catch (e) {
-        setButtonLabel(button, 'Download failed');
-        Utils.st('Download failed');
-      }
+    const topExport = Utils.$('#expcyd-top');
+    if (topExport) topExport.onclick = async () => {
+      try { await exportCyd(topExport); }
+      catch { setButtonLabel(topExport, 'Export failed'); Utils.st('Export failed'); }
     };
-
-    const bindExport = (id) => {
-      const b = Utils.$('#' + id);
-      if (b) b.onclick = async () => {
-        try { await exportCyd(b); }
-        catch (e) { setButtonLabel(b, 'Export failed'); Utils.st('Export failed'); }
-      };
-    };
-    bindExport('expcyd');
-    bindExport('expcyd-top');
-    const impBtn = Utils.$('#impcyd');
-    const impIn = Utils.$('#cydin');
-    if (impBtn && impIn) {
-      impBtn.onclick = () => impIn.click();
-      impIn.onchange = async () => {
-        const file = impIn.files[0];
-        impIn.value = '';
-        if (!file) return;
-        try { await importCyd(file, impBtn); }
-        catch (e) { setButtonLabel(impBtn, 'Import failed'); Utils.st('Import failed: ' + e.message); }
-      };
-    }
   };
 
-  return { init, select, currentText };
+  return {
+    init, select, currentText, exportCyd, importCyd, importDialog, downloadZip,
+    get current() { return current; }
+  };
 })();

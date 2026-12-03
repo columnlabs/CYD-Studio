@@ -502,6 +502,7 @@ const Projects = (() => {
     Canvas.render();
     Inspector.render();
     Canvas.scheduleFit();
+    if (typeof Serial !== 'undefined' && Serial.refreshPreview) Serial.refreshPreview();
   };
 
   const fmtDate = (ts) => {
