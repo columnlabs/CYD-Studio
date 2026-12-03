@@ -55,7 +55,7 @@ const Board = (() => {
       return `# Unsupported display driver: ${controller}\n# Only ili9341 and st7789 are supported by codegen.\n# Please select ili9341 or st7789 in the Hardware tab.\n# task_handler.TaskHandler()\n`;
     }
 
-    const touchList = sb?.touch || [];
+    const touchList = Array.isArray(sb?.touch) ? sb.touch : (sb?.touch ? [{ type: String(sb.touch) }] : []);
     const hasResistiveTouch = touchList.some(t => t.type === 'resistive' && t.controller === 'XPT2046');
     const hasCapacitiveTouch = touchList.some(t => t.type === 'capacitive');
     let touchImports = '';

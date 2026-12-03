@@ -3,7 +3,7 @@
  * Reuses Serial module for connection, raw REPL, and hard reset.
  */
 const BoardWizard = (() => {
-  let state = null; // { step, probe, candidates, currentIdx, variant, results, closed, renamed }
+  let state; // { step, probe, candidates, currentIdx, variant, results, closed, renamed }
 
   const esc = (v) => Utils.esc(String(v ?? ''));
   const ROTATIONS = ['0x60', '0xA0', '0x00', '0xC0', '0x40', '0x80'];
@@ -20,7 +20,7 @@ const BoardWizard = (() => {
 
   const closeModal = () => {
     if (typeof Modal !== 'undefined' && Modal.close) Modal.close();
-    state = null;
+    state = undefined;
   };
 
   const cleanup = async () => {
@@ -32,7 +32,7 @@ const BoardWizard = (() => {
     }
     try { await Serial.leaveRaw(); } catch { /* ignore */ }
     try { await Serial.hardReset(); } catch { /* ignore */ }
-    state = null;
+    state = undefined;
   };
 
   const body = () => document.querySelector('#modal-body');
