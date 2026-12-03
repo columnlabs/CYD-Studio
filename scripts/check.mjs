@@ -133,6 +133,81 @@ if (!html.includes('Serial.hardReset')) {
   problems.push('IB Run must hard-reset the board after deploying');
 }
 
+// Task 8 checks
+// board-wizard.js must not contain hardcoded ili9341.ILI9341, d.fill, or state = null
+if (html.includes('ili9341.ILI9341(')) {
+  problems.push('board-wizard.js must not hardcode ili9341.ILI9341(');
+}
+// Check for d.fill( specifically in board-wizard context (exclude vendor minified code)
+const wizardMatch = html.match(/const BoardWizard = \(\(\) => \{[\s\S]*?\}\)\(\);/);
+if (wizardMatch && wizardMatch[0].includes('d.fill(')) {
+  problems.push('board-wizard.js must not use d.fill()');
+}
+if (html.includes('state = null')) {
+  problems.push('board-wizard.js must not set state = null (use state.closed = true)');
+}
+
+// board-wizard.js must contain key strings
+if (!html.includes('main.py.cydwiz')) {
+  problems.push('board-wizard.js must reference main.py.cydwiz for clean-boot logic');
+}
+if (!html.includes('allocate_framebuffer')) {
+  problems.push('board-wizard.js must use lcd_bus.allocate_framebuffer');
+}
+if (!html.includes('bootInterruptBurst')) {
+  problems.push('board-wizard.js must call Serial.bootInterruptBurst');
+}
+
+// serial.js must contain exact raw REPL banner text
+if (!html.includes('raw REPL; CTRL-B to exit')) {
+  problems.push('serial.js must wait for "raw REPL; CTRL-B to exit" banner');
+}
+
+// BoardRegistry validation (evaluate in new Function)
+try {
+  const regMatch = html.match(/const BoardRegistry = \(\(\) => \{[\s\S]*?\}\)\(\);/);
+  if (!regMatch) {
+    problems.push('BoardRegistry module not found in artifact');
+  } else {
+    const regScript = regMatch[0];
+    // The script is: const BoardRegistry = (() => { ... })();
+    // We need to evaluate it and get the return value of the IIFE.
+    const BoardRegistry = new Function(regScript + ' return BoardRegistry;')();
+    const boards = BoardRegistry.BOARDS;
+    if (!Array.isArray(boards)) {
+      problems.push('BoardRegistry.BOARDS must be an array');
+    } else {
+      if (boards.length > 8) {
+        problems.push(`BoardRegistry.BOARDS length ${boards.length} must be <= 8`);
+      }
+      for (const b of boards) {
+        if (b.display?.bus === 'SPI') {
+          const pins = b.display.pins || {};
+          if (pins.tft_mosi === undefined) problems.push(`Board ${b.id} missing tft_mosi`);
+          if (pins.tft_cs === undefined) problems.push(`Board ${b.id} missing tft_cs`);
+          if (pins.tft_dc === undefined) problems.push(`Board ${b.id} missing tft_dc`);
+          if (pins.tft_bl === undefined) problems.push(`Board ${b.id} missing tft_bl`);
+        }
+      }
+      // Check alias resolution
+      const byId = BoardRegistry.byId;
+      const resolved = byId('ESP32-2432S028');
+      if (!resolved) {
+        problems.push('BoardRegistry.byId("ESP32-2432S028") must resolve via ALIASES');
+      }
+    }
+  }
+} catch (e) {
+  problems.push('BoardRegistry evaluation failed: ' + e.message);
+}
+
+// Generated lv_config for unsupported driver must not contain ILI9341(
+if (html.includes("driver 'unsupported'") || html.includes('Unsupported display driver')) {
+  if (html.includes('ILI9341(')) {
+    problems.push('generated lv_config for unsupported driver must not contain ILI941(');
+  }
+}
+
 if (!html.includes('<style>')) problems.push('missing inlined stylesheet');
 
 if (problems.length) {
