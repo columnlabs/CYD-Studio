@@ -34,8 +34,6 @@ const Board = (() => {
     const mosi = pins.tft_mosi ?? 13, miso = pins.tft_miso ?? 12, sck = pins.tft_sck ?? 14;
     const cs = pins.tft_cs ?? 15, dc = pins.tft_dc ?? 2, bl = pins.tft_bl ?? 21, tcs = pins.touch_cs ?? 33;
     const className = controller === 'st7789' ? 'ST7789' : 'ILI9341';
-    // The ST7789 driver ships its own orientation table (MX/MV/MY/rotated); overriding it
-    // with the ILI9341 values leaves the panel mirrored or garbled.
     const orientation = controller === 'st7789'
       ? ''
       : `display._ORIENTATION_TABLE = (_DISPLAY_ROT, 0x0, 0x0, 0x0)\n`;
@@ -45,14 +43,47 @@ const Board = (() => {
     const W = (typeof State !== 'undefined' && State.screenW) ? State.screenW() : 320;
     const H = (typeof State !== 'undefined' && State.screenH) ? State.screenH() : 240;
 
+    const supported = controller === 'ili9341' || controller === 'st7789';
+    if (!supported) {
+      const msg = `Display driver "${controller}" is not supported. Only ili9341 and st7789 are supported.`;
+      if (typeof State !== 'undefined' && State.data) {
+        State.data.problems = State.data.problems || [];
+        if (!State.data.problems.some(p => p.message === msg)) {
+          State.data.problems.unshift({ severity: 'error', file: 'lv_config.py', line: 1, message: msg, source: 'codegen' });
+        }
+      }
+      return `# Unsupported display driver: ${controller}\n# Only ili9341 and st7789 are supported by codegen.\n# Please select ili9341 or st7789 in the Hardware tab.\n# task_handler.TaskHandler()\n`;
+    }
+
+    const touchList = sb?.touch || [];
+    const hasResistiveTouch = touchList.some(t => t.type === 'resistive' && t.controller === 'XPT2046');
+    const hasCapacitiveTouch = touchList.some(t => t.type === 'capacitive');
+    let touchImports = '';
+    let touchCode = '';
+    if (hasResistiveTouch) {
+      touchImports = 'import xpt2046\nimport touch_cal_data\n';
+      touchCode = `
+indev_bus = machine.SPI.Bus(host=2, mosi=32, miso=39, sck=25)
+indev_device = machine.SPI.Device(spi_bus=indev_bus, freq=2000000, cs=${tcs})
+indev = xpt2046.XPT2046(device=indev_device)
+${calibration}
+`;
+    } else if (hasCapacitiveTouch) {
+      const msg = 'Capacitive touch is not yet supported in codegen. Touch input will be disabled.';
+      if (typeof State !== 'undefined' && State.data) {
+        State.data.problems = State.data.problems || [];
+        if (!State.data.problems.some(p => p.message === msg)) {
+          State.data.problems.unshift({ severity: 'warning', file: 'lv_config.py', line: 1, message: msg, source: 'codegen' });
+        }
+      }
+    }
+
     return `from micropython import const
 import lvgl as lv
 import machine
 import lcd_bus
 import ${controller}
-import xpt2046
-import touch_cal_data
-import task_handler
+${touchImports}import task_handler
 
 DISPLAY_WIDTH = const(${W})
 DISPLAY_HEIGHT = const(${H})
@@ -61,8 +92,6 @@ _DISPLAY_BGR = const(${settings.bgr})
 _DISPLAY_RGB565_BYTE_SWAP = const(${settings.swap})
 
 spi_bus = machine.SPI.Bus(host=1, mosi=${mosi}, miso=${miso}, sck=${sck})
-indev_bus = machine.SPI.Bus(host=2, mosi=32, miso=39, sck=25)
-indev_device = machine.SPI.Device(spi_bus=indev_bus, freq=2000000, cs=${tcs})
 display_bus = lcd_bus.SPIBus(spi_bus=spi_bus, freq=24000000, dc=${dc}, cs=${cs})
 
 display = ${controller}.${className}(
@@ -79,11 +108,7 @@ display.init(1)
 ${orientation}display.set_rotation(lv.DISPLAY_ROTATION._0)
 display.set_power(True)
 display.set_backlight(100)
-
-indev = xpt2046.XPT2046(device=indev_device)
-${calibration}
-
-task_handler.TaskHandler()
+${touchCode}task_handler.TaskHandler()
 `;
   };
 
@@ -117,5 +142,5 @@ task_handler.TaskHandler()
     Utils.$('#cfgp').textContent = generate();
   };
 
-  return { settings, init, generate, render, effectiveController };
+  return { settings, init, generate, render, effectiveController, effectiveRot };
 })();
