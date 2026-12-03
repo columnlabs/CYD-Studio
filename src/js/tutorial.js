@@ -276,7 +276,7 @@ const Tutorial = (() => {
         },
         {
           id: 'make-action',
-          instruction: 'Control-drag from the button to create an action (on tap/press). Then set the label\u2019s text through the outlet: self.label.set_text("Pressed!")',
+          instruction: 'Control-drag from the button into the Assistant and choose tap/press to create an action. Inside it, type this line to change the label: label_name.set_text("Hello!"). Replace label_name with the outlet name you created for the label in the last step.',
           prepare: () => Workspaces.activate('design'),
           containers: [() => $$('#holder')],
           focuses: [() => nodeByType('button') ? $$(`[data-id="${nodeByType('button').id}"]`) : null],
