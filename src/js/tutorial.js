@@ -220,6 +220,7 @@ const Tutorial = (() => {
         {
           id: 'drag-outlet',
           instruction: 'Control-drag from the label on the canvas into the Assistant Editor. An outlet is a code reference to a UI element.',
+          hint: 'In the New Connection popover, select OUTLET \u2014 not Action \u2014 then click Connect.',
           prepare: () => Workspaces.activate('design'),
           containers: [() => $$('#ib-assistant-pane'), () => $$('#holder')],
           focuses: [
@@ -261,6 +262,7 @@ const Tutorial = (() => {
     {
       id: 'make-action',
       title: 'Make the button change the label',
+      spotlight: false,
       // Phase A: open the Assistant if closed. Phase B: drag action + set_text in controller.
       phases: [
         {
@@ -331,6 +333,7 @@ def on_button_press(self, sender=None):
     {
       id: 'sync-code',
       title: 'Sync your code',
+      spotlight: false,
       instruction: 'Run the project: click Run to connect, sync files, hard-reset the board, and stream boot output. If you don\u2019t have a board, click "No board? Skip" below \u2014 the step is still marked understood.',
       prepare: null,
       containers: [() => $$('.topbar')],
@@ -349,6 +352,7 @@ def on_button_press(self, sender=None):
     {
       id: 'add-screen',
       title: 'Add a new screen',
+      spotlight: false,
       instruction: 'Click "+ Screen" in the screen tabs bar to add a second screen, then give it a name.',
       prepare: () => Workspaces.activate('design'),
       containers: [() => $$('#pages')],
@@ -369,6 +373,7 @@ def on_button_press(self, sender=None):
     {
       id: 'navigate-code',
       title: 'Navigate from code',
+      spotlight: false,
       // Phase A: open the Assistant if closed. Phase B: add ui.goto action + run.
       phases: [
         {
@@ -848,6 +853,23 @@ def on_goto_press(self, sender=None):
     const phase = currentPhase();
     if (!phase) return;
 
+    // Late tutorial steps keep the page fully normal: no dimming, cutouts, or rings.
+    // Only the floating tutorial card remains, docked in the corner.
+    if (step.spotlight === false) {
+      const offKey = `spotlight:off|${window.innerWidth}x${window.innerHeight}|${step.id}|${phase.id || ''}`;
+      if (!force && offKey === lastLayoutKey) return;
+      lastLayoutKey = offKey;
+      lastContainerKey = '';
+      if (dimLayer) dimLayer.style.display = 'none';
+      borderEls.forEach((el) => { el.hidden = true; });
+      focusRings.forEach((el) => { el.hidden = true; });
+      if (maskRect && maskRect.getAttribute('width') !== '0') maskRect.setAttribute('width', '0');
+      if (arrowEl) arrowEl.hidden = true;
+      positionCard([], [], null);
+      return;
+    }
+    if (arrowEl) arrowEl.hidden = false;
+
     const { containers, focuses, anchorConfig } = resolvePhaseTargets(phase, step);
     const containerRects = containers.map((entry) => entry.rect);
     const focusRects = focuses.map((entry) => entry.rect);
@@ -959,9 +981,11 @@ def on_goto_press(self, sender=None):
     stepNumEl.textContent = String(stepIndex + 1);
     stepTotalEl.textContent = String(TOTAL);
 
+    const hint = (phase && phase.hint) || step.hint;
     const bodyHtml = `
       <div class="tutorial-step-title">${esc(step.title)}</div>
       <div class="tutorial-step-body">${esc(phase ? phase.instruction : step.instruction)}</div>
+      ${hint ? `<div class="tutorial-hint" role="note">${esc(hint)}</div>` : ''}
     `;
     bodyEl.innerHTML = bodyHtml;
 
@@ -1073,13 +1097,16 @@ def on_goto_press(self, sender=None):
         return;
       }
       // Drop back to an earlier step if a regression condition is met (e.g. label deleted).
-      if (phase && phase.dropBackStep !== undefined && phase.dropBackStep()) {
-        stepIndex = phase.dropBackStep;
-        phaseIndex = 0;
-        lastRenderedStep = -1;
-        saveState({ step: stepIndex + 1 });
-        renderStep();
-        return;
+      if (phase && phase.dropBackStep) {
+        const dropBack = phase.dropBackStep();
+        if (dropBack !== undefined) {
+          stepIndex = dropBack;
+          phaseIndex = 0;
+          lastRenderedStep = -1;
+          saveState({ step: stepIndex + 1 });
+          renderStep();
+          return;
+        }
       }
       if (phase && phase.predicate && phase.predicate()) {
         advancePhase();
@@ -1367,8 +1394,19 @@ def on_goto_press(self, sender=None):
           z-index: 10002;
           transition: left 0.35s cubic-bezier(0.4, 0, 0.2, 1), top 0.35s cubic-bezier(0.4, 0, 0.2, 1);
         }
+        .tutorial-card-arrow[hidden] { display: none !important; }
         .tutorial-step-title { font-weight: 600; margin: 0 0 6px; font-size: 14px; }
         .tutorial-step-body { margin: 0 0 10px; }
+        .tutorial-hint {
+          margin: 0 0 10px;
+          padding: 7px 9px;
+          background: var(--acc-soft);
+          border-left: 3px solid var(--acc);
+          border-radius: 3px;
+          color: var(--tut-accent);
+          font-size: 12px;
+          font-weight: 600;
+        }
         .tutorial-progress {
           font-size: 11px; color: var(--tut-mute); margin: 0 0 8px; text-transform: uppercase; letter-spacing: 0.06em;
           display: flex; align-items: center; gap: 4px;

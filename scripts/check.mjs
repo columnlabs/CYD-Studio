@@ -95,6 +95,17 @@ if (html.includes('id="ibp-kind"')) {
 if (!html.includes('syncMaskHoles') || !html.includes('scheduleUpdate')) {
   problems.push('tutorial overlay must cache layout and coalesce updates');
 }
+// Late tutorial steps run without dimming/cutouts, and the outlet step must
+// explicitly call out the OUTLET choice in the connection popover.
+if (!html.includes('spotlight: false')) {
+  problems.push('tutorial steps after the outlet step must disable the spotlight');
+}
+if (!html.includes('tutorial-hint') || !html.includes('select OUTLET')) {
+  problems.push('the outlet tutorial step must emphasize selecting OUTLET');
+}
+if (html.includes('stepIndex = phase.dropBackStep')) {
+  problems.push('tutorial dropBackStep must assign the returned step index');
+}
 if (!html.includes('recoverList')) {
   problems.push('project list must recover orphaned cyd-project records');
 }
