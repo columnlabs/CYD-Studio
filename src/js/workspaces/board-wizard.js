@@ -177,22 +177,41 @@ ${pins.tft_rst != null ? `    _rst = machine.Pin(${pins.tft_rst}, machine.Pin.OU
     d.set_power(True)
     d.set_backlight(100)
     scr = lv.screen_active()
-    for c in (0xFF0000, 0x00FF00, 0x0000FF, 0xFFFFFF):
+    name = lv.label(scr)
+    try:
+        name.set_style_text_font(lv.font_montserrat_24, 0)
+    except Exception:
+        pass
+    name.center()
+    for c, n, tc in ((0xFF0000, 'RED', 0xFFFFFF), (0x00FF00, 'GREEN', 0x000000), (0x0000FF, 'BLUE', 0xFFFFFF), (0xFFFFFF, 'WHITE', 0x000000)):
         scr.set_style_bg_color(lv.color_hex(c), 0)
+        name.set_text(n)
+        name.set_style_text_color(lv.color_hex(tc), 0)
+        name.center()
         lv.refr_now(None)
         t = time.ticks_ms()
         while time.ticks_diff(time.ticks_ms(), t) < 600:
             lv.timer_handler()
             time.sleep_ms(5)
-    def _box(i, c):
+    name.add_flag(lv.obj.FLAG.HIDDEN)
+    scr.set_style_bg_color(lv.color_hex(0xFFFFFF), 0)
+    def _box(i, c, n):
+        x = ${Math.round(W / 2) - 95} + i * 65
+        y = ${Math.round(H / 2) - 20}
         o = lv.obj(scr)
         o.set_size(60, 40)
-        o.set_pos(${Math.round(W / 2) - 95} + i * 65, ${Math.round(H / 2) - 20})
+        o.set_pos(x, y)
         o.set_style_bg_color(lv.color_hex(c), 0)
         o.set_style_border_width(0, 0)
-    _box(0, 0xFF0000)
-    _box(1, 0x00FF00)
-    _box(2, 0x0000FF)
+        l = lv.label(scr)
+        l.set_text(n)
+        l.set_width(60)
+        l.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+        l.set_style_text_color(lv.color_hex(0x000000), 0)
+        l.set_pos(x, y + 44)
+    _box(0, 0xFF0000, 'RED')
+    _box(1, 0x00FF00, 'GREEN')
+    _box(2, 0x0000FF, 'BLUE')
     a = lv.label(scr)
     a.set_text('TOP LEFT')
     a.set_style_text_color(lv.color_hex(0x000000), 0)
@@ -256,7 +275,7 @@ except Exception as e:
 import lvgl as lv
 ${cap.reset}${cap.init}
 try:
-    print('I2C:', _touch_i2c.scan())
+    print('I2C:', _touch_bus.scan() if hasattr(_touch_bus, 'scan') else 'n/a')
     hits = []
     def _cb(e):
         p = lv.point_t()
@@ -450,6 +469,7 @@ except Exception as e:
   const runTouch = async (s, kind = 'resistive') => {
     busyView(s, '<b>Touch test running for ~12 seconds.</b>', kind === 'capacitive' ? 'Tap the screen now.' : 'Tap the screen now. If it asks you to calibrate, tap each crosshair.');
     let out;
+    if (kind === 'capacitive' && Templates.CST816S) await Serial.writeFile('cst816s.py', Templates.CST816S);
     const script = kind === 'capacitive' ? capTouchScript(s.winner.board, s.winner.v) : touchScript(BoardRegistry.studioPins(s.winner.board));
     try { out = await Serial.rawExec(script, 90000); } catch (error) { out = (error && error.raw) || msg(error); }
     if (!alive(s)) return;

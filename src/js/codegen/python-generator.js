@@ -373,6 +373,10 @@ const PythonCodegen = (() => {
         files.push(['_st7789_init.py', Templates.ST7789_INIT]);
       }
     }
+    // CST816D touch: firmware builds only freeze the touch drivers they were built with, so ship the driver.
+    if (typeof Board !== 'undefined' && Board.needsCst816s && Board.needsCst816s() && Templates.CST816S) {
+      files.push(['cst816s.py', Templates.CST816S]);
+    }
     for (const [name, content] of Object.entries(allUser)) {
       if (name === 'app.py' || typeof content !== 'string') continue;
       if (!/^[A-Za-z0-9_./-]+\.py$/.test(name)) continue;

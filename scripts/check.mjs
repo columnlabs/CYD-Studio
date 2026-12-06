@@ -210,7 +210,7 @@ try {
   problems.push('BoardRegistry evaluation failed: ' + e.message);
 }
 
-if (!html.includes('cst816dCode') || !html.includes('readfrom_mem(_TOUCH_ADDR, 0x02, 5)')) {
+if (!html.includes('cst816dCode') || !html.includes('class _Touch(cst816s.CST816S)') || !html.includes('self.auto_sleep = False')) {
   problems.push('Board.generate must emit CST816D capacitive touch code');
 }
 

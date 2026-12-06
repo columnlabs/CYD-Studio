@@ -20,8 +20,13 @@ ok('dc=12 cs=15 backlight=25', /dc=12, cs=15/.test(g) && /backlight_pin=25/.test
 ok('INVON emitted by default', /set_params\(0x21\)/.test(g));
 ok('RGB order, byte swap on', /_DISPLAY_BGR = const\(0\)/.test(g) && /_DISPLAY_RGB565_BYTE_SWAP = const\(1\)/.test(g));
 ok('shared reset pulse on GPIO2 before SPI init', g.indexOf('machine.Pin(2, machine.Pin.OUT)') > 0 && g.indexOf('machine.Pin(2, machine.Pin.OUT)') < g.indexOf('machine.SPI.Bus'));
-ok('CST816D touch: SoftI2C 33/32 addr 0x15 reg 0x02', /SoftI2C\(scl=machine\.Pin\(32\), sda=machine\.Pin\(33\)/.test(g) && /0x15/.test(g) && /readfrom_mem\(_TOUCH_ADDR, 0x02, 5\)/.test(g));
+ok('CST816D touch via official driver, i2c host0 SCL32/SDA33, addr 0x15', /import cst816s/.test(g) && /i2c\.I2C\.Bus\(host=0, scl=32, sda=33/.test(g) && /dev_id=0x15/.test(g) && /class _Touch\(cst816s\.CST816S\)/.test(g));
+ok('driver gets no reset pin (shared reset would blank the display)', !/reset_pin/.test(g) && /_Touch\(_touch_dev\)/.test(g));
+ok('touch init failure is caught, display keeps running', /except Exception as e:\n    sys\.print_exception\(e\)/.test(g));
 ok('portrait: identity touch mapping, no xpt2046', /lx, ly = x, y/.test(g) && !/xpt2046/.test(g));
+const names = w.eval('PythonCodegen.projectFiles().map((f) => f[0])');
+ok('cst816s.py deployed with the project', names.includes('cst816s.py') && names.includes('st7789.py') && names.includes('lv_config.py'));
+ok('Templates.CST816S bundled and sets auto-sleep off', w.eval('Templates.CST816S').includes('self.auto_sleep = False') && w.eval('Templates.CST816S').includes('class CST816S'));
 ok('no capacitive Problem emitted', !(w.eval('State.data.problems') || []).some((p) => /Capacitive/.test(p.message)));
 w.eval(`Board.setProject({ rot: '0x60' })`);
 const g90 = w.eval('Board.generate()');
@@ -31,6 +36,7 @@ ok('rotation 270 maps touch (319-y, x)', /lx, ly = 319 - y, x/.test(w.eval('Boar
 // other boards untouched: S032 (st7789, resistive) has no reset/touch-i2c, keeps its pins
 d.querySelector('[data-board-id="ESP32-2432S032"]').click(); await sleep(100);
 const g2 = w.eval('Board.generate()');
+ok('other boards do not ship cst816s.py', !w.eval('PythonCodegen.projectFiles().map((f) => f[0])').includes('cst816s.py'));
 ok('other boards unchanged (no reset, no i2c, xpt2046 kept)', !/_reset/.test(g2) && !/SoftI2C/.test(g2) && /xpt2046/.test(g2) && /miso=12/.test(g2) && !/set_params\(0x21\)/.test(g2));
 // unsupported capacitive controller (JC2432W328 ships CST820) still reports a Problem
 d.querySelector('[data-board-id="JC2432W328"]').click(); await sleep(100);

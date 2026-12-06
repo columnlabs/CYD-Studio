@@ -80,13 +80,19 @@ const Board = (() => {
     return list[0] || { type: 'none' };
   };
 
+  const needsCst816s = () => touchKind() === 'capacitive' && CAP_SUPPORTED.includes(touchEntry().controller);
+
   /** Capacitive controllers that codegen can drive. Others (e.g. GT911) still report a Problem. */
   const CAP_SUPPORTED = ['CST816D'];
 
   /**
-   * MicroPython for a CST816D capacitive panel: an optional reset pulse (run before display init)
-   * and a pure-MicroPython LVGL pointer, so the firmware needs no touch driver. Raw coordinates are
-   * in the panel's native portrait space and are rotated to match the display rotation `deg`.
+   * MicroPython for a CST816D capacitive panel: an optional reset pulse (run before display init) and
+   * the init code, built on the lvgl_micropython CST816S driver (shipped as cst816s.py).
+   * - The driver disables the chip's auto-sleep; without that the CST816 drops off the I2C bus after ~2 s idle.
+   * - It is given no reset pin: the panel and touch share one reset line, and pulsing it after display
+   *   init would blank the display. The pulse in `reset` runs before display init instead.
+   * - Raw coordinates are in the panel's native portrait space, aligned with its pixels; `_get_coords`
+   *   rotates them to match the display rotation `deg` (same MADCTL table as the ST7789 driver).
    */
   const cst816dCode = ({ sda, scl, rst, deg, nw, nh, addr }) => {
     const reset = rst === null || rst === undefined ? '' : `# Shared panel/touch reset pulse\n_reset = machine.Pin(${rst}, machine.Pin.OUT)\n_reset.value(0)\ntime.sleep_ms(20)\n_reset.value(1)\ntime.sleep_ms(50)\n`;
@@ -97,33 +103,29 @@ const Board = (() => {
       270: `lx, ly = ${nh - 1} - y, x`
     }[deg] || 'lx, ly = x, y';
     const init = `
-# CST816D capacitive touch (I2C 0x${addr.toString(16)}); pure-MicroPython LVGL pointer, no touch driver needed in the firmware
-_TOUCH_ADDR = const(0x${addr.toString(16)})
-_touch_i2c = machine.SoftI2C(scl=machine.Pin(${scl}), sda=machine.Pin(${sda}), freq=400000)
-_touch_last = [0, 0]
+# CST816D capacitive touch (I2C 0x${addr.toString(16)}) through the lvgl_micropython CST816S driver (cst816s.py)
+import sys
+import i2c
+import cst816s
 
-def _touch_read(indev_drv, data):
-    try:
-        raw = _touch_i2c.readfrom_mem(_TOUCH_ADDR, 0x02, 5)
-    except OSError:
-        raw = None
-    if raw is None or raw[0] == 0:
-        data.point.x = _touch_last[0]
-        data.point.y = _touch_last[1]
-        data.state = lv.INDEV_STATE.RELEASED
-        return
-    x = min(((raw[1] & 0x0F) << 8) | raw[2], ${nw - 1})
-    y = min(((raw[3] & 0x0F) << 8) | raw[4], ${nh - 1})
-    ${map}
-    _touch_last[0] = lx
-    _touch_last[1] = ly
-    data.point.x = lx
-    data.point.y = ly
-    data.state = lv.INDEV_STATE.PRESSED
 
-touch_indev = lv.indev_create()
-touch_indev.set_type(lv.INDEV_TYPE.POINTER)
-touch_indev.set_read_cb(_touch_read)
+class _Touch(cst816s.CST816S):
+    def _get_coords(self):
+        coords = super()._get_coords()
+        if coords is None:
+            return None
+        state, x, y = coords
+        ${map}
+        return state, lx, ly
+
+
+try:
+    _touch_bus = i2c.I2C.Bus(host=0, scl=${scl}, sda=${sda}, freq=400000, use_locks=False)
+    _touch_dev = i2c.I2C.Device(bus=_touch_bus, dev_id=0x${addr.toString(16)}, reg_bits=cst816s.BITS)
+    indev = _Touch(_touch_dev)
+except Exception as e:
+    sys.print_exception(e)
+    print('Touch disabled: CST816D init failed')
 `;
     return { reset, init };
   };
@@ -227,5 +229,5 @@ ${touchCode}task_handler.TaskHandler()
 
   const render = () => { /* legacy editor removed; the Hardware workspace owns board settings */ };
 
-  return { settings, init, generate, render, resolve, setProject, touchKind, touchEntry, cst816dCode, effectiveController, effectiveRot, SUPPORTED, CAP_SUPPORTED, ST7789_ROT };
+  return { settings, init, generate, needsCst816s, render, resolve, setProject, touchKind, touchEntry, cst816dCode, effectiveController, effectiveRot, SUPPORTED, CAP_SUPPORTED, ST7789_ROT };
 })();
