@@ -30,12 +30,15 @@ const Board = (() => {
     if (configured && b.rot) rot = b.rot;
     else if (settings.override) rot = settings.rot;
     else rot = prof?.display?.rot || settings.rot;
+    // Boards that declare display.defaults (colour order, byte swap, INVON) use them until the project is configured.
+    const pd = !configured && !settings.override && prof?.display?.defaults ? prof.display.defaults : null;
+    const dflt = (key, fallback) => (pd && pd[key] !== undefined ? num(pd[key], fallback) : fallback);
     return {
       controller,
       rot: String(rot),
-      bgr: configured ? num(b.bgr, 0) : num(settings.bgr, 1),
-      swap: configured ? num(b.swap, 1) : num(settings.swap, 1),
-      invert: configured ? num(b.invert, 0) : 0,
+      bgr: configured ? num(b.bgr, 0) : dflt('bgr', num(settings.bgr, 1)),
+      swap: configured ? num(b.swap, 1) : dflt('swap', num(settings.swap, 1)),
+      invert: configured ? num(b.invert, 0) : dflt('invert', 0),
       configured
     };
   };
@@ -70,6 +73,61 @@ const Board = (() => {
     return first === 'resistive' || first === 'capacitive' ? first : 'none';
   };
 
+  /** First configured touch entry as an object (older projects store a plain string). */
+  const touchEntry = () => {
+    const t = sb().touch;
+    const list = Array.isArray(t) ? t : (t ? [{ type: String(t) }] : []);
+    return list[0] || { type: 'none' };
+  };
+
+  /** Capacitive controllers that codegen can drive. Others (e.g. GT911) still report a Problem. */
+  const CAP_SUPPORTED = ['CST816D'];
+
+  /**
+   * MicroPython for a CST816D capacitive panel: an optional reset pulse (run before display init)
+   * and a pure-MicroPython LVGL pointer, so the firmware needs no touch driver. Raw coordinates are
+   * in the panel's native portrait space and are rotated to match the display rotation `deg`.
+   */
+  const cst816dCode = ({ sda, scl, rst, deg, nw, nh, addr }) => {
+    const reset = rst === null || rst === undefined ? '' : `# Shared panel/touch reset pulse\n_reset = machine.Pin(${rst}, machine.Pin.OUT)\n_reset.value(0)\ntime.sleep_ms(20)\n_reset.value(1)\ntime.sleep_ms(50)\n`;
+    const map = {
+      0: 'lx, ly = x, y',
+      90: `lx, ly = y, ${nw - 1} - x`,
+      180: `lx, ly = ${nw - 1} - x, ${nh - 1} - y`,
+      270: `lx, ly = ${nh - 1} - y, x`
+    }[deg] || 'lx, ly = x, y';
+    const init = `
+# CST816D capacitive touch (I2C 0x${addr.toString(16)}); pure-MicroPython LVGL pointer, no touch driver needed in the firmware
+_TOUCH_ADDR = const(0x${addr.toString(16)})
+_touch_i2c = machine.SoftI2C(scl=machine.Pin(${scl}), sda=machine.Pin(${sda}), freq=400000)
+_touch_last = [0, 0]
+
+def _touch_read(indev_drv, data):
+    try:
+        raw = _touch_i2c.readfrom_mem(_TOUCH_ADDR, 0x02, 5)
+    except OSError:
+        raw = None
+    if raw is None or raw[0] == 0:
+        data.point.x = _touch_last[0]
+        data.point.y = _touch_last[1]
+        data.state = lv.INDEV_STATE.RELEASED
+        return
+    x = min(((raw[1] & 0x0F) << 8) | raw[2], ${nw - 1})
+    y = min(((raw[3] & 0x0F) << 8) | raw[4], ${nh - 1})
+    ${map}
+    _touch_last[0] = lx
+    _touch_last[1] = ly
+    data.point.x = lx
+    data.point.y = ly
+    data.state = lv.INDEV_STATE.PRESSED
+
+touch_indev = lv.indev_create()
+touch_indev.set_type(lv.INDEV_TYPE.POINTER)
+touch_indev.set_read_cb(_touch_read)
+`;
+    return { reset, init };
+  };
+
   const generate = () => {
     // Board problems describe the current config only; drop any from an earlier selection.
     if (typeof State !== 'undefined' && State.data && Array.isArray(State.data.problems)) {
@@ -97,9 +155,20 @@ const Board = (() => {
     const deg = controller === 'st7789' && cfg.configured ? (ST7789_ROT[cfg.rot] ?? 0) : 0;
     const invert = cfg.invert ? 'display.set_params(0x21)  # INVON: panel needs inverted colours\n' : '';
 
+    // Native-portrait panels (display.defaults boards) must be driven with a matching project orientation.
+    const dprof = profile();
+    if (dprof && dprof.display && dprof.display.defaults && controller === 'st7789') {
+      const nativePortrait = deg === 0 || deg === 180;
+      if (nativePortrait !== (H > W)) {
+        problem('warning', `Project orientation (${W}\u00d7${H}) does not match display rotation ${deg}\u00b0 on ${dprof.name}. Set Project \u2192 Orientation to ${nativePortrait ? 'Portrait' : 'Landscape'}, or change Hardware \u2192 Orientation.`);
+      }
+    }
+
     const kind = touchKind();
     let touchImports = '';
     let touchCode = '';
+    let capReset = '';
+    const prof = profile();
     if (kind === 'resistive') {
       const calibration = settings.cal
         ? 'indev.calibrate()\nindev._cal.save()'
@@ -107,13 +176,25 @@ const Board = (() => {
       touchImports = 'import xpt2046\nimport touch_cal_data\n';
       touchCode = `\nindev_bus = machine.SPI.Bus(host=2, mosi=32, miso=39, sck=25)\nindev_device = machine.SPI.Device(spi_bus=indev_bus, freq=2000000, cs=${tcs})\nindev = xpt2046.XPT2046(device=indev_device)\n${calibration}\n`;
     } else if (kind === 'capacitive') {
-      problem('warning', 'Capacitive touch is not supported by codegen yet. Touch input is disabled in lv_config.py.');
+      const entry = touchEntry();
+      if (CAP_SUPPORTED.includes(entry.controller)) {
+        const res = (prof && prof.resolution) || { w: 240, h: 320 };
+        const cap = cst816dCode({
+          sda: pin(pins.touch_sda, 33), scl: pin(pins.touch_scl, 32),
+          rst: pin(pins.tft_rst, null), deg, nw: Math.min(res.w, res.h), nh: Math.max(res.w, res.h),
+          addr: (prof && prof.touch && (prof.touch.find((t) => t.controller === entry.controller) || {}).address) || 0x15
+        });
+        capReset = cap.reset;
+        touchCode = cap.init;
+      } else {
+        problem('warning', `Capacitive touch (${entry.controller || 'unknown controller'}) is not supported by codegen yet. Touch input is disabled in lv_config.py.`);
+      }
     }
 
     return `from micropython import const
 import lvgl as lv
 import machine
-import lcd_bus
+${capReset ? 'import time\n' : ''}import lcd_bus
 import ${controller}
 ${touchImports}import task_handler
 
@@ -123,7 +204,7 @@ _DISPLAY_ROT = const(${cfg.rot})
 _DISPLAY_BGR = const(${cfg.bgr})
 _DISPLAY_RGB565_BYTE_SWAP = const(${cfg.swap})
 
-spi_bus = machine.SPI.Bus(host=1, mosi=${mosi}, miso=${miso}, sck=${sck})
+${capReset}spi_bus = machine.SPI.Bus(host=1, mosi=${mosi}, miso=${miso}, sck=${sck})
 display_bus = lcd_bus.SPIBus(spi_bus=spi_bus, freq=24000000, dc=${dc}, cs=${cs})
 
 display = ${controller}.${className}(
@@ -146,5 +227,5 @@ ${touchCode}task_handler.TaskHandler()
 
   const render = () => { /* legacy editor removed; the Hardware workspace owns board settings */ };
 
-  return { settings, init, generate, render, resolve, setProject, touchKind, effectiveController, effectiveRot, SUPPORTED, ST7789_ROT };
+  return { settings, init, generate, render, resolve, setProject, touchKind, touchEntry, cst816dCode, effectiveController, effectiveRot, SUPPORTED, CAP_SUPPORTED, ST7789_ROT };
 })();

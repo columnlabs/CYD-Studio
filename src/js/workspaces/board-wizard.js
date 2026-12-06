@@ -135,12 +135,15 @@ except Exception as e:
       : ['0x00', '0xC0', '0x40', '0x80', '0x60', '0xA0', '0xE0', '0x20'];
   };
 
-  const startVariant = (board) => ({
-    bgr: board.display.colorOrder === 'BGR' ? 1 : 0,
-    swap: 1,
-    invert: 0,
-    rot: rotList(board.display.driver)[0]
-  });
+  const startVariant = (board) => {
+    const d = board.display.defaults || {};
+    return {
+      bgr: d.bgr !== undefined ? d.bgr : (board.display.colorOrder === 'BGR' ? 1 : 0),
+      swap: d.swap !== undefined ? d.swap : 1,
+      invert: d.invert !== undefined ? d.invert : 0,
+      rot: d.rot || (board.display.defaults ? board.display.rot : null) || rotList(board.display.driver)[0]
+    };
+  };
 
   const testScript = (board, v) => {
     const pins = BoardRegistry.studioPins(board);
@@ -162,7 +165,7 @@ def _fb(bus):
             gc.collect()
     return None
 try:
-    spi = machine.SPI.Bus(host=1, mosi=${pins.tft_mosi}, miso=${pins.tft_miso}, sck=${pins.tft_sck})
+${pins.tft_rst != null ? `    _rst = machine.Pin(${pins.tft_rst}, machine.Pin.OUT)\n    _rst.value(0)\n    time.sleep_ms(20)\n    _rst.value(1)\n    time.sleep_ms(50)\n` : ''}    spi = machine.SPI.Bus(host=1, mosi=${pins.tft_mosi}, miso=${pins.tft_miso}, sck=${pins.tft_sck})
     bus = lcd_bus.SPIBus(spi_bus=spi, freq=24000000, dc=${pins.tft_dc}, cs=${pins.tft_cs})
     fb = _fb(bus)
     print('FB:', fb is not None and len(fb))
@@ -238,6 +241,39 @@ try:
 except Exception as e:
     sys.print_exception(e)
 `;
+
+  /** Capacitive (CST816D) touch test: same generated pointer code as lv_config.py, then count PRESSED events. */
+  const capTouchScript = (board, v) => {
+    const pins = BoardRegistry.studioPins(board);
+    const res = board.resolution || { w: 240, h: 320 };
+    const entry = (board.touch || []).find((t) => t.type === 'capacitive') || {};
+    const cap = Board.cst816dCode({
+      sda: pins.touch_sda, scl: pins.touch_scl, rst: pins.tft_rst ?? null,
+      deg: board.display.driver === 'st7789' ? (Board.ST7789_ROT[v.rot] ?? 0) : 0,
+      nw: Math.min(res.w, res.h), nh: Math.max(res.w, res.h), addr: entry.address || 0x15
+    });
+    return `import gc, sys, time, machine
+import lvgl as lv
+${cap.reset}${cap.init}
+try:
+    print('I2C:', _touch_i2c.scan())
+    hits = []
+    def _cb(e):
+        p = lv.point_t()
+        lv.indev_active().get_point(p)
+        hits.append((p.x, p.y))
+    scr = lv.screen_active()
+    scr.add_flag(lv.obj.FLAG.CLICKABLE)
+    scr.add_event_cb(_cb, lv.EVENT.PRESSED, None)
+    t = time.ticks_ms()
+    while time.ticks_diff(time.ticks_ms(), t) < 12000:
+        lv.timer_handler()
+        time.sleep_ms(5)
+    print('TOUCH_HITS:', len(hits), hits[:5])
+except Exception as e:
+    sys.print_exception(e)
+`;
+  };
 
   // ---- flow --------------------------------------------------------------------------------------
   const launch = () => {
@@ -400,9 +436,9 @@ except Exception as e:
     setView(s, {
       body: `<p>Display confirmed. What touch panel does this board have?</p>
         <select id="bw-touch-type">${opts.map((t) => `<option value="${esc(t)}">${t === 'none' ? 'None / skip' : esc(t[0].toUpperCase() + t.slice(1))}</option>`).join('')}</select>
-        <p style="color:var(--mute);font-size:12px;margin-top:8px">Resistive (XPT2046) can be tested now. Capacitive is saved but not generated yet.</p>`,
+        <p style="color:var(--mute);font-size:12px;margin-top:8px">Resistive (XPT2046) and capacitive CST816D can be tested now; other capacitive controllers are saved but not generated yet.</p>`,
       buttons: [
-        { label: 'Test touch (resistive)', kind: 'secondary', run: () => { const t = document.getElementById('bw-touch-type').value; return t === 'resistive' ? runTouch(s) : saveTouch(s, t); } },
+        { label: 'Test touch', kind: 'secondary', run: () => { const t = document.getElementById('bw-touch-type').value; const c = ((board.touch || []).find((x) => x.type === t) || {}).controller; return (t === 'resistive' || (t === 'capacitive' && Board.CAP_SUPPORTED.includes(c))) ? runTouch(s, t) : saveTouch(s, t); } },
         { label: 'Save & continue', kind: 'primary', run: () => saveTouch(s, document.getElementById('bw-touch-type').value) },
         { label: 'Cancel', run: () => closeWizard() }
       ]
@@ -411,18 +447,19 @@ except Exception as e:
 
   const saveTouch = (s, type) => { s.winner.touch = type; return showResult(s, s.winner); };
 
-  const runTouch = async (s) => {
-    busyView(s, '<b>Touch test running for ~12 seconds.</b>', 'Tap the screen now. If it asks you to calibrate, tap each crosshair.');
+  const runTouch = async (s, kind = 'resistive') => {
+    busyView(s, '<b>Touch test running for ~12 seconds.</b>', kind === 'capacitive' ? 'Tap the screen now.' : 'Tap the screen now. If it asks you to calibrate, tap each crosshair.');
     let out;
-    try { out = await Serial.rawExec(touchScript(BoardRegistry.studioPins(s.winner.board)), 90000); } catch (error) { out = (error && error.raw) || msg(error); }
+    const script = kind === 'capacitive' ? capTouchScript(s.winner.board, s.winner.v) : touchScript(BoardRegistry.studioPins(s.winner.board));
+    try { out = await Serial.rawExec(script, 90000); } catch (error) { out = (error && error.raw) || msg(error); }
     if (!alive(s)) return;
     const hits = parseInt((out.match(/TOUCH_HITS: (\d+)/) || [])[1], 10);
     setView(s, {
       body: `<p>${hits > 0 ? `<b>Touch works</b>: ${hits} touch event${hits === 1 ? '' : 's'} detected.` : 'No touch events were detected.'}</p>
         <p style="color:var(--mute);font-size:12px">This test is best-effort. A traceback below usually means the touch driver differs on your firmware.</p>${pre(out)}`,
       buttons: [
-        { label: 'Use resistive touch', kind: 'primary', run: () => saveTouch(s, 'resistive') },
-        { label: 'Run again', kind: 'secondary', run: () => runTouch(s) },
+        { label: kind === 'capacitive' ? 'Use capacitive touch' : 'Use resistive touch', kind: 'primary', run: () => saveTouch(s, kind) },
+        { label: 'Run again', kind: 'secondary', run: () => runTouch(s, kind) },
         { label: 'Save without touch', run: () => saveTouch(s, 'none') }
       ]
     });

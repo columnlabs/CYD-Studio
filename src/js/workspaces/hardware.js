@@ -131,7 +131,7 @@ const Hardware = (() => {
           <label><input type="checkbox" id="hw-inv"${cur.invert ? ' checked' : ''}> Invert colours <small style="color:var(--mute)">(picture looks like a negative)</small></label>
           <label><input type="checkbox" id="hw-swap"${cur.swap ? ' checked' : ''}> RGB565 byte swap <small style="color:var(--mute)">(turn off if the picture is garbled)</small></label>
           <label><span>Touch</span><select id="hw-touch">
-            ${[['resistive', 'Resistive (XPT2046)'], ['capacitive', 'Capacitive (not generated yet)'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${touchNow === v ? ' selected' : ''}>${l}</option>`).join('')}
+            ${[['resistive', 'Resistive (XPT2046)'], ['capacitive', 'Capacitive (CST816D only for now)'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${touchNow === v ? ' selected' : ''}>${l}</option>`).join('')}
           </select></label>
         </div>
       </div>
@@ -243,7 +243,10 @@ const Hardware = (() => {
       const touch = Utils.$('#hw-touch');
       if (touch) touch.onchange = () => {
         const t = touch.value;
-        board.touch = [{ type: t, controller: t === 'resistive' ? 'XPT2046' : (t === 'capacitive' ? 'CST820' : null) }];
+        // Prefer the controller the selected board profile declares for this touch type.
+        const prof = typeof BoardRegistry !== 'undefined' ? BoardRegistry.byId(board.profile) : null;
+        const entry = prof && (prof.touch || []).find((x) => x.type === t);
+        board.touch = [{ type: t, controller: entry ? entry.controller : (t === 'resistive' ? 'XPT2046' : (t === 'capacitive' ? 'CST820' : null)) }];
         State.commit();
         Utils.st('Touch: ' + t);
       };

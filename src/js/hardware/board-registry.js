@@ -80,6 +80,16 @@ const BoardRegistry = (() => {
       source: 'witnessmenow/ESP32-Cheap-Yellow-Display, rzeldent/platformio-espressif32-sunton',
     },
     {
+      id: 'NICEMCU-32S-DEV-2.8IPS', name: 'NiceMCU-32S-DEV 2.8\" IPS', aliases: ['NiceMCU', 'NiceMCU-32S-DEV_2.8IPS', 'NiceMCU 2.8 IPS'],
+      chip: 'ESP32', resolution: { w: 240, h: 320 }, defaultOrientation: 'portrait',
+      // GPIO12 is the data/command line here, so there is no MISO (-1). The panel and touch controller share one reset line (GPIO2).
+      // The panel needs INVON, RGB order and RGB565 byte swap (the vendor firmware does the same); `defaults` applies these until the project is configured.
+      display: { driver: 'st7789', bus: 'SPI', pins: { tft_mosi: 13, tft_miso: -1, tft_sck: 14, tft_cs: 15, tft_dc: 12, tft_bl: 25, tft_rst: 2 }, invert: true, colorOrder: 'RGB', rot: '0x00', rotations: [0x00, 0x80, 0x40, 0x20, 0x60, 0xA0, 0xC0, 0xE0], defaults: { bgr: 0, swap: 1, invert: 1 } },
+      touch: [{ type: 'capacitive', controller: 'CST816D', bus: 'I2C', pins: { touch_sda: 33, touch_scl: 32, touch_irq: 36, touch_rst: 2 }, address: 0x15 }],
+      backlight: 25, status: 'experimental', popularity: 7,
+      source: 'NiceMCU-01/NiceMCU-32S-DEV_2.8IPS (include/nicemcu/board_config.h, src/nicemcu_display.cpp)',
+    },
+    {
       id: 'CUSTOM', name: 'Custom board', aliases: ['custom'],
       chip: 'ESP32', resolution: { w: 320, h: 240 }, defaultOrientation: 'landscape',
       display: { driver: 'ili9341', bus: 'SPI', pins: { tft_mosi: 23, tft_miso: 19, tft_sck: 18, tft_cs: 5, tft_dc: 16, tft_bl: 4 }, invert: false, colorOrder: 'RGB', rot: '0x60', rotations: [0x00, 0x80, 0x40, 0x20, 0x60, 0xA0, 0xC0, 0xE0] },
@@ -134,6 +144,8 @@ const BoardRegistry = (() => {
     const touch = board.touch || [];
     const resistive = touch.find(t => t.type === 'resistive') || {};
     const capacitive = touch.find(t => t.type === 'capacitive') || {};
+    // A capacitive-only board has no SPI touch chip, so it must not claim the legacy touch_cs default (GPIO33 is its I2C SDA).
+    const capOnly = !!capacitive.type && !resistive.type;
     return {
       tft_mosi: dp.tft_mosi ?? 13,
       tft_miso: dp.tft_miso ?? 12,
@@ -141,8 +153,9 @@ const BoardRegistry = (() => {
       tft_cs: dp.tft_cs ?? 15,
       tft_dc: dp.tft_dc ?? 2,
       tft_bl: dp.tft_bl ?? 21,
-      touch_cs: resistive.pins?.touch_cs ?? 33,
-      touch_irq: resistive.pins?.touch_irq ?? 36,
+      ...(dp.tft_rst !== undefined ? { tft_rst: dp.tft_rst } : {}),
+      touch_cs: capOnly ? null : (resistive.pins?.touch_cs ?? 33),
+      touch_irq: resistive.pins?.touch_irq ?? capacitive.pins?.touch_irq ?? 36,
       touch_sda: capacitive.pins?.touch_sda ?? 33,
       touch_scl: capacitive.pins?.touch_scl ?? 32,
       rgb_r: 4, rgb_g: 16, rgb_b: 17, ldr: 34, speaker: 26, sd_cs: 5

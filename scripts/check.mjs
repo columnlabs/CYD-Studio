@@ -189,6 +189,15 @@ try {
           if (pins.tft_bl === undefined) problems.push(`Board ${b.id} missing tft_bl`);
         }
       }
+      // NiceMCU-32S-DEV 2.8 IPS: ST7789 SPI + CST816D I2C, GPIO12 is DC so MISO must be unused (-1).
+      const nice = boards.find((b) => b.id === 'NICEMCU-32S-DEV-2.8IPS');
+      if (!nice) problems.push('BoardRegistry is missing NICEMCU-32S-DEV-2.8IPS');
+      else {
+        const np = nice.display.pins;
+        if (nice.display.driver !== 'st7789' || np.tft_dc !== 12 || np.tft_miso !== -1 || np.tft_bl !== 25 || np.tft_rst !== 2) problems.push('NiceMCU display pins/driver do not match include/nicemcu/board_config.h');
+        const nt = (nice.touch || [])[0] || {};
+        if (nt.controller !== 'CST816D' || nt.pins?.touch_sda !== 33 || nt.pins?.touch_scl !== 32 || nt.address !== 0x15) problems.push('NiceMCU touch must be CST816D on I2C SDA33/SCL32 @0x15');
+      }
       // Check alias resolution
       const byId = BoardRegistry.byId;
       const resolved = byId('ESP32-2432S028');
@@ -199,6 +208,10 @@ try {
   }
 } catch (e) {
   problems.push('BoardRegistry evaluation failed: ' + e.message);
+}
+
+if (!html.includes('cst816dCode') || !html.includes('readfrom_mem(_TOUCH_ADDR, 0x02, 5)')) {
+  problems.push('Board.generate must emit CST816D capacitive touch code');
 }
 
 // Generated lv_config for unsupported driver must not contain ILI9341(
