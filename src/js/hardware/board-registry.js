@@ -49,8 +49,8 @@ const BoardRegistry = (() => {
       chip: 'ESP32', resolution: { w: 240, h: 320 }, defaultOrientation: 'landscape',
       display: { driver: 'ili9341', bus: 'SPI', pins: { tft_mosi: 13, tft_miso: 12, tft_sck: 14, tft_cs: 15, tft_dc: 2, tft_bl: 21 }, invert: false, colorOrder: 'RGB', rot: '0x60', rotations: [0x00, 0x80, 0x40, 0x20, 0x60, 0xA0, 0xC0, 0xE0] },
       touch: [
-        { type: 'none', controller: null, bus: null, pins: {} },
         { type: 'resistive', controller: 'XPT2046', bus: 'SPI', pins: { touch_cs: 33, touch_irq: 36 } },
+        { type: 'none', controller: null, bus: null, pins: {} },
         { type: 'capacitive', controller: 'CST820', bus: 'I2C', pins: { touch_sda: 33, touch_scl: 32, touch_irq: 21, touch_rst: 18 } }
       ],
       backlight: 21, status: 'experimental', popularity: 4,
@@ -61,8 +61,8 @@ const BoardRegistry = (() => {
       chip: 'ESP32', resolution: { w: 240, h: 320 }, defaultOrientation: 'landscape',
       display: { driver: 'st7789', bus: 'SPI', pins: { tft_mosi: 13, tft_miso: 12, tft_sck: 14, tft_cs: 15, tft_dc: 2, tft_bl: 27 }, invert: true, colorOrder: 'RGB', rot: '0x60', rotations: [0x00, 0x80, 0x40, 0x20, 0x60, 0xA0, 0xC0, 0xE0] },
       touch: [
-        { type: 'none', controller: null, bus: null, pins: {} },
         { type: 'resistive', controller: 'XPT2046', bus: 'SPI', pins: { touch_cs: 33, touch_irq: 36 } },
+        { type: 'none', controller: null, bus: null, pins: {} },
         { type: 'capacitive', controller: 'CST820', bus: 'I2C', pins: { touch_sda: 33, touch_scl: 32, touch_irq: 21, touch_rst: 18 } }
       ],
       backlight: 27, status: 'supported', popularity: 5,

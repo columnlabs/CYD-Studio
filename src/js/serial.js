@@ -20,6 +20,7 @@ const Serial = (() => {
   let readGeneration = 0;
   let connecting = null;
   let buffer = '';
+  let logged = 0; // total characters ever logged; lets marks survive buffer trimming
   let term = null;
   let fitAddon = null;
   let fitFrame = 0;
@@ -80,6 +81,7 @@ const Serial = (() => {
   const log = (text) => {
     const value = String(text ?? '');
     buffer += value;
+    logged += value.length;
     if (buffer.length > 40000) buffer = buffer.slice(-20000);
     parseTracebacks(value);
     if (term) {
@@ -152,9 +154,13 @@ const Serial = (() => {
     await withTimeout(write(), timeout, 'Timed out writing to the board');
   };
 
+  /** A position in the output stream that stays valid even when the log buffer is trimmed. */
+  const mark = () => logged;
+  const since = (m) => buffer.slice(Math.max(0, buffer.length - (logged - m)));
+
   const waitFor = async (text, from, timeout, message = 'Board did not respond') => {
     const started = Date.now();
-    while (!buffer.slice(from).includes(text)) {
+    while (!since(from).includes(text)) {
       if (Date.now() - started > timeout) throw new Error(message);
       await sleep(15);
     }
@@ -167,23 +173,14 @@ const Serial = (() => {
     }
   };
 
-  /** Send a burst of interrupt signals '\x03' at 60ms intervals for `ms` milliseconds.
-   * Used by Serial.bootInterruptBurst() right after hard reset so the board is in a clean state. */
-  const bootInterruptBurst = (ms = 2500) => {
-    let sent = 0;
-    const deadline = Date.now() + ms * 1000;
-    const timer = setInterval(async () => {
-      sent++;
-      if (sent > 0 && sent <= Math.floor((deadline - Date.now()) / 60)) {
-        await sleep(60);
-        await transmit('\x03', 2500);
-      } else if (sent === 1) {
-        // initial burst
-        await sleep(60);
-        await transmit('\x03', 2500);
-      }
-    }, 60);
-    return () => clearInterval(timer);
+  /** Send Ctrl-C repeatedly for `ms` milliseconds (awaited). Used right after a reset so a
+   * freshly booted program is interrupted before it can finish starting. */
+  const interruptBurst = async (ms = 2000, gap = 70) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      try { await transmit('\x03', 2500); } catch { break; }
+      await sleep(gap);
+    }
   };
 
   const readLoop = (generation) => {
@@ -281,11 +278,23 @@ const Serial = (() => {
     // Ctrl-C clears any half-typed input before Ctrl-A switches modes.
     await transmit('\x02\x03', 2500);
     await sleep(100);
-    const from = buffer.length;
+    const from = mark();
     await transmit('\x01', 2500);
-    // Wait for the raw REPL banner and the CTRL-B prompt, then the '>' key.
-    await waitFor('raw REPL; CTRL-B to exit', from, 4000, 'Board entered raw REPL');
-    await waitFor('>', from, 4000, 'Board did not enter the raw REPL');
+    await waitFor('raw REPL; CTRL-B to exit\r\n>', from, 4000, 'Board did not enter the raw REPL');
+  };
+
+  /** Retry entering the raw REPL; a booting board or a busy program often needs a second try. */
+  const enterRawReliable = async (attempts = 5) => {
+    let last = null;
+    for (let i = 0; i < attempts; i++) {
+      try {
+        await interrupt(2, 100);
+        await sleep(150 + i * 150);
+        await enterRaw();
+        return;
+      } catch (error) { last = error; }
+    }
+    throw last || new Error('Board did not enter the raw REPL');
   };
 
   const leaveRaw = async () => {
@@ -300,10 +309,10 @@ const Serial = (() => {
    */
   const rawExec = async (code, timeout = 8000) => {
     if (!writer) throw new Error('Board is not connected');
-    const from = buffer.length;
+    const from = mark();
     await transmit(code + '\x04', Math.min(timeout, 6000));
     await waitFor('\x04>', from, timeout, 'Board did not answer the REPL command');
-    const slice = buffer.slice(from);
+    const slice = since(from);
     const ok = slice.indexOf('OK');
     const start = ok >= 0 ? ok + 2 : 0;
     const first = slice.indexOf('\x04', start);
@@ -785,6 +794,7 @@ const Serial = (() => {
   /** Hard-reset the board with machine.reset(); a full MCU reset. */
   const hardReset = async () => {
     await connect();
+    try { await leaveRaw(); } catch { /* not in raw mode */ }
     await interrupt(2);
     await sleep(150);
     await transmit('import machine; machine.reset()\r', 4000);
@@ -792,6 +802,24 @@ const Serial = (() => {
     await sleep(400);
     await reconnectAfterReset(null);
   };
+
+  /** Reset, interrupt whatever boots, and land in the raw REPL ready for rawExec(). */
+  const resetToRaw = async (burstMs = 1800) => {
+    await hardReset();
+    await interruptBurst(burstMs);
+    await enterRawReliable();
+  };
+
+  /** Connect (if needed), settle, and land in the raw REPL without resetting. */
+  const connectToRaw = async () => {
+    await connect();
+    await sleep(900); // USB-UART bridges often pulse reset on open
+    await interruptBurst(900);
+    await enterRawReliable();
+  };
+
+  /** Write one file to the board (must already be in raw REPL). */
+  const writeFile = async (path, data) => writeRemoteFile(path, data, null);
 
   const reboot = async () => hardReset();
 
@@ -892,7 +920,8 @@ const Serial = (() => {
 
   return {
     init, connect, run, stop, sync, syncNow, deploy: syncNow, reboot, hardReset,
-    interrupt, enterRaw, rawExec, leaveRaw,
+    interrupt, interruptBurst, bootInterruptBurst: interruptBurst, enterRaw, enterRawReliable, rawExec, leaveRaw,
+    resetToRaw, connectToRaw, writeFile, isConnected: () => !!(port && writer),
     fit, ensureTerm, showConsole, listDeviceFiles, refreshPreview: schedulePreview,
     preview: computePreview, crc32,
     get running() { return !!activeRun; },

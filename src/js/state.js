@@ -498,7 +498,7 @@ const State = (() => {
   return {
     SCHEMA, data, DEFAULTS, FIELDS, PRESETS, DEPTH, TEXT_DEPTH,
     get, current, byName, mk, effects, background, rangeFor, applyDepth,
-    screenW, screenH, isLandscape, setOrientation, toggleOrientation, createDefault, defaultBoard,
+    screenW, screenH, isLandscape, setOrientation, toggleOrientation, createDefault, defaultBoard, defaultSettings, defaultStyles,
     init, normalize, migrate, commit, load, undo, redo, select, add, duplicate, remove, moveLayer, align, flush, freeSpot,
 
   };

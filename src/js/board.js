@@ -1,81 +1,113 @@
-/** Board-specific lv_config.py settings and their editor. */
+/** Board-specific lv_config.py generation. Project settings (S.board) win over the legacy global defaults. */
 const Board = (() => {
+  // Legacy global defaults (localStorage 'cyd-board'); only used by projects that were never configured.
   const settings = { ctrl: 'ili9341', override: 0, rot: '0x80', bgr: 1, swap: 1, cal: 0 };
+  const SUPPORTED = ['ili9341', 'st7789'];
+  // ST7789 rotation comes from the driver's own table: index -> LVGL rotation.
+  const ST7789_ROT = { '0x00': 0, '0x60': 90, '0xC0': 180, '0xA0': 270 };
 
   const init = () => {
     try { Object.assign(settings, JSON.parse(localStorage.getItem('cyd-board'))); } catch { /* ignore */ }
   };
 
-  /** Board profile owns the display driver until the user picks one by hand. */
-  const effectiveController = () => {
-    if (settings.override) return settings.ctrl;
-    const profile = State?.data?.S?.board?.profile;
-    const prof = profile && typeof Hardware !== 'undefined' && Hardware.profileById
-      ? Hardware.profileById(profile)
-      : null;
-    return prof?.ctrl || prof?.display?.driver || settings.ctrl;
+  const sb = () => (typeof State !== 'undefined' && State.data && State.data.S && State.data.S.board) || {};
+  const profile = () => {
+    const id = sb().profile;
+    return id && typeof BoardRegistry !== 'undefined' ? BoardRegistry.byId(id) : null;
   };
 
-  /** Board profile owns the rotation until the user picks one by hand. */
-  const effectiveRot = () => {
-    if (settings.override) return settings.rot;
-    const profile = State?.data?.S?.board?.profile;
-    const prof = profile && typeof Hardware !== 'undefined' && Hardware.profileById
-      ? Hardware.profileById(profile)
-      : null;
-    return prof?.rot || prof?.display?.rot || settings.rot;
+  /** Resolved display configuration for the current project. */
+  const resolve = () => {
+    const b = sb();
+    const prof = profile();
+    const configured = !!b.configured;
+    const num = (v, d) => (v === 0 || v === 1 ? v : (v === true ? 1 : (v === false ? 0 : d)));
+    let controller;
+    let rot;
+    if (configured && b.controller) controller = b.controller;
+    else if (settings.override) controller = settings.ctrl;
+    else controller = prof?.display?.driver || settings.ctrl;
+    if (configured && b.rot) rot = b.rot;
+    else if (settings.override) rot = settings.rot;
+    else rot = prof?.display?.rot || settings.rot;
+    return {
+      controller,
+      rot: String(rot),
+      bgr: configured ? num(b.bgr, 0) : num(settings.bgr, 1),
+      swap: configured ? num(b.swap, 1) : num(settings.swap, 1),
+      invert: configured ? num(b.invert, 0) : 0,
+      configured
+    };
+  };
+
+  const effectiveController = () => resolve().controller;
+  const effectiveRot = () => resolve().rot;
+
+  /** Freeze the current effective configuration into the project, then apply `patch`. */
+  const setProject = (patch) => {
+    const S = State.data.S;
+    if (!S) return;
+    if (!S.board || typeof S.board !== 'object') S.board = State.defaultBoard();
+    const cur = resolve();
+    Object.assign(S.board, { controller: cur.controller, rot: cur.rot, bgr: cur.bgr, swap: cur.swap, invert: cur.invert }, patch, { configured: true });
+    State.commit();
+  };
+
+  const problem = (severity, message) => {
+    if (typeof State === 'undefined' || !State.data) return;
+    State.data.problems = State.data.problems || [];
+    if (!State.data.problems.some((p) => p.message === message)) {
+      State.data.problems.unshift({ severity, file: 'lv_config.py', line: 1, message, source: 'board' });
+    }
+  };
+
+  /** Normalise S.board.touch (string from older projects, or a registry-style array). */
+  const touchKind = () => {
+    const t = sb().touch;
+    const list = Array.isArray(t) ? t : (t ? [{ type: String(t) }] : []);
+    // The first entry is the configured panel; further entries are only alternatives.
+    const first = list[0] && list[0].type;
+    return first === 'resistive' || first === 'capacitive' ? first : 'none';
   };
 
   const generate = () => {
-    const sb = typeof State !== 'undefined' && State.data.S?.board;
-    const controller = effectiveController();
-    const rot = effectiveRot();
-    const pins = sb?.pins || {};
-    const mosi = pins.tft_mosi ?? 13, miso = pins.tft_miso ?? 12, sck = pins.tft_sck ?? 14;
-    const cs = pins.tft_cs ?? 15, dc = pins.tft_dc ?? 2, bl = pins.tft_bl ?? 21, tcs = pins.touch_cs ?? 33;
-    const className = controller === 'st7789' ? 'ST7789' : 'ILI9341';
-    const orientation = controller === 'st7789'
-      ? ''
-      : `display._ORIENTATION_TABLE = (_DISPLAY_ROT, 0x0, 0x0, 0x0)\n`;
-    const calibration = settings.cal
-      ? 'indev.calibrate()\nindev._cal.save()'
-      : 'if not indev.is_calibrated:\n    indev.calibrate()\n    indev._cal.save()';
+    // Board problems describe the current config only; drop any from an earlier selection.
+    if (typeof State !== 'undefined' && State.data && Array.isArray(State.data.problems)) {
+      State.data.problems = State.data.problems.filter((p) => p.source !== 'board');
+    }
+    const b = sb();
+    const cfg = resolve();
+    const controller = cfg.controller;
+    const pins = b.pins || {};
+    const pin = (v, d) => (v === null || v === undefined || v === '' ? d : v);
+    const mosi = pin(pins.tft_mosi, 13), miso = pin(pins.tft_miso, 12), sck = pin(pins.tft_sck, 14);
+    const cs = pin(pins.tft_cs, 15), dc = pin(pins.tft_dc, 2), bl = pin(pins.tft_bl, 21), tcs = pin(pins.touch_cs, 33);
     const W = (typeof State !== 'undefined' && State.screenW) ? State.screenW() : 320;
     const H = (typeof State !== 'undefined' && State.screenH) ? State.screenH() : 240;
 
-    const supported = controller === 'ili9341' || controller === 'st7789';
-    if (!supported) {
-      const msg = `Display driver "${controller}" is not supported. Only ili9341 and st7789 are supported.`;
-      if (typeof State !== 'undefined' && State.data) {
-        State.data.problems = State.data.problems || [];
-        if (!State.data.problems.some(p => p.message === msg)) {
-          State.data.problems.unshift({ severity: 'error', file: 'lv_config.py', line: 1, message: msg, source: 'codegen' });
-        }
-      }
-      return `# Unsupported display driver: ${controller}\n# Only ili9341 and st7789 are supported by codegen.\n# Please select ili9341 or st7789 in the Hardware tab.\n# task_handler.TaskHandler()\n`;
+    if (!SUPPORTED.includes(controller)) {
+      problem('error', `Display driver "${controller}" is not supported. Only ili9341 and st7789 are supported.`);
+      return `# Unsupported display driver: ${controller}\n# Only ili9341 and st7789 are supported by codegen.\n# Pick ili9341 or st7789 in the Hardware tab.\n`;
     }
 
-    const touchList = Array.isArray(sb?.touch) ? sb.touch : (sb?.touch ? [{ type: String(sb.touch) }] : []);
-    const hasResistiveTouch = touchList.some(t => t.type === 'resistive' && t.controller === 'XPT2046');
-    const hasCapacitiveTouch = touchList.some(t => t.type === 'capacitive');
+    const className = controller === 'st7789' ? 'ST7789' : 'ILI9341';
+    const orientation = controller === 'st7789'
+      ? ''
+      : 'display._ORIENTATION_TABLE = (_DISPLAY_ROT, 0x0, 0x0, 0x0)\n';
+    const deg = controller === 'st7789' && cfg.configured ? (ST7789_ROT[cfg.rot] ?? 0) : 0;
+    const invert = cfg.invert ? 'display.set_params(0x21)  # INVON: panel needs inverted colours\n' : '';
+
+    const kind = touchKind();
     let touchImports = '';
     let touchCode = '';
-    if (hasResistiveTouch) {
+    if (kind === 'resistive') {
+      const calibration = settings.cal
+        ? 'indev.calibrate()\nindev._cal.save()'
+        : 'if not indev.is_calibrated:\n    indev.calibrate()\n    indev._cal.save()';
       touchImports = 'import xpt2046\nimport touch_cal_data\n';
-      touchCode = `
-indev_bus = machine.SPI.Bus(host=2, mosi=32, miso=39, sck=25)
-indev_device = machine.SPI.Device(spi_bus=indev_bus, freq=2000000, cs=${tcs})
-indev = xpt2046.XPT2046(device=indev_device)
-${calibration}
-`;
-    } else if (hasCapacitiveTouch) {
-      const msg = 'Capacitive touch is not yet supported in codegen. Touch input will be disabled.';
-      if (typeof State !== 'undefined' && State.data) {
-        State.data.problems = State.data.problems || [];
-        if (!State.data.problems.some(p => p.message === msg)) {
-          State.data.problems.unshift({ severity: 'warning', file: 'lv_config.py', line: 1, message: msg, source: 'codegen' });
-        }
-      }
+      touchCode = `\nindev_bus = machine.SPI.Bus(host=2, mosi=32, miso=39, sck=25)\nindev_device = machine.SPI.Device(spi_bus=indev_bus, freq=2000000, cs=${tcs})\nindev = xpt2046.XPT2046(device=indev_device)\n${calibration}\n`;
+    } else if (kind === 'capacitive') {
+      problem('warning', 'Capacitive touch is not supported by codegen yet. Touch input is disabled in lv_config.py.');
     }
 
     return `from micropython import const
@@ -87,9 +119,9 @@ ${touchImports}import task_handler
 
 DISPLAY_WIDTH = const(${W})
 DISPLAY_HEIGHT = const(${H})
-_DISPLAY_ROT = const(${rot})
-_DISPLAY_BGR = const(${settings.bgr})
-_DISPLAY_RGB565_BYTE_SWAP = const(${settings.swap})
+_DISPLAY_ROT = const(${cfg.rot})
+_DISPLAY_BGR = const(${cfg.bgr})
+_DISPLAY_RGB565_BYTE_SWAP = const(${cfg.swap})
 
 spi_bus = machine.SPI.Bus(host=1, mosi=${mosi}, miso=${miso}, sck=${sck})
 display_bus = lcd_bus.SPIBus(spi_bus=spi_bus, freq=24000000, dc=${dc}, cs=${cs})
@@ -105,42 +137,14 @@ display = ${controller}.${className}(
     rgb565_byte_swap=_DISPLAY_RGB565_BYTE_SWAP
 )
 display.init(1)
-${orientation}display.set_rotation(lv.DISPLAY_ROTATION._0)
+${invert}${orientation}display.set_rotation(lv.DISPLAY_ROTATION._${deg})
 display.set_power(True)
 display.set_backlight(100)
 ${touchCode}task_handler.TaskHandler()
 `;
   };
 
-  const render = () => {
-    const controls = Utils.$('#cfgc');
-    if (!controls) return;
-    if (!controls.innerHTML) {
-      controls.innerHTML = `<label>Controller <select id="bc2"><option>ili9341</option><option>st7789</option></select></label>
-<label>Rotation <select id="br"><option value="0x80">0x80 portrait</option><option value="0x40">0x40 portrait 180</option><option value="0xC0">0xC0 mirrored</option><option value="0x00">0x00 mirrored 180</option></select></label>
-<label><input type="checkbox" id="bb"> BGR</label>
-<label><input type="checkbox" id="bs"> Byte swap</label>
-<label><input type="checkbox" id="bk"> Recalibrate on boot</label>`;
+  const render = () => { /* legacy editor removed; the Hardware workspace owns board settings */ };
 
-      controls.onchange = () => {
-        settings.ctrl = Utils.$('#bc2').value;
-        settings.override = 1;
-        settings.rot = Utils.$('#br').value;
-        settings.bgr = +Utils.$('#bb').checked;
-        settings.swap = +Utils.$('#bs').checked;
-        settings.cal = +Utils.$('#bk').checked;
-        try { localStorage.setItem('cyd-board', JSON.stringify(settings)); } catch { /* ignore */ }
-        render();
-      };
-    }
-
-    Utils.$('#bc2').value = effectiveController();
-    Utils.$('#br').value = settings.rot;
-    Utils.$('#bb').checked = !!settings.bgr;
-    Utils.$('#bs').checked = !!settings.swap;
-    Utils.$('#bk').checked = !!settings.cal;
-    Utils.$('#cfgp').textContent = generate();
-  };
-
-  return { settings, init, generate, render, effectiveController, effectiveRot };
+  return { settings, init, generate, render, resolve, setProject, touchKind, effectiveController, effectiveRot, SUPPORTED, ST7789_ROT };
 })();

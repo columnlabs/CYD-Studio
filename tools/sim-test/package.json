@@ -1,0 +1,10 @@
+{
+  "name": "cyd-studio-sim-test",
+  "private": true,
+  "type": "module",
+  "description": "Headless tests: loads dist/CYD Studio.html in jsdom against a simulated MicroPython board. Kept separate so the app itself stays dependency-free.",
+  "scripts": {
+    "test": "node wizard.test.mjs && node hardware.test.mjs"
+  },
+  "devDependencies": { "jsdom": "^26.0.0" }
+}

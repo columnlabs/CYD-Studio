@@ -79,12 +79,16 @@ const Hardware = (() => {
         if (!prof) return;
         board.profile = prof.id;
         board.pins = BoardRegistry.studioPins(prof);
-        if (typeof Board !== 'undefined' && Board.settings) {
-          Board.settings.override = 0;
-          Board.settings.ctrl = prof.display.driver;
-          Board.settings.rot = prof.display.rot || '0x60';
-        }
+        // Picking a profile hands control back to the profile defaults.
+        board.configured = false;
+        board.controller = prof.display.driver;
+        board.rot = prof.display.rot || '0x60';
+        board.touch = (prof.touch || []).slice(0, 1).map((t) => ({ type: t.type, controller: t.controller }));
+        if (typeof Board !== 'undefined' && Board.settings) Board.settings.override = 0;
         if (typeof Status !== 'undefined') Status.setBoard(prof.id);
+        if (typeof Board !== 'undefined' && Board.SUPPORTED && !Board.SUPPORTED.includes(prof.display.driver)) {
+          Utils.st(`${prof.name}: code generation for the ${prof.display.driver} driver is not supported yet. Pick a supported board to deploy.`);
+        }
         State.commit();
         render();
       };
@@ -104,7 +108,9 @@ const Hardware = (() => {
     const board = ensureBoard();
     const periph = board.peripherals || {};
     const cal = board.touchCal || { xMin: 200, xMax: 3800, yMin: 200, yMax: 3800 };
-    const curRot = (typeof Board !== 'undefined' && Board.settings) ? (Board.settings.rot || '0x60') : '0x60';
+    const curRot = (typeof Board !== 'undefined' && Board.effectiveRot) ? Board.effectiveRot() : '0x60';
+    const cur = Board.resolve();
+    const touchNow = Board.touchKind();
 
     host.innerHTML = `
       <div class="cfg-group">
@@ -112,6 +118,21 @@ const Hardware = (() => {
         <div>
           <button id="hw-detect-board" class="tutorial-btn tutorial-btn-primary" style="width:100%">Detect my board (runs test on device)</button>
           <small style="color:var(--mute);display:block;margin-top:6px">Connects via USB, probes the board, and cycles through display configs until you tap "this looks right."</small>
+        </div>
+      </div>
+      <div class="cfg-group">
+        <h3>Display driver &amp; touch</h3>
+        <div>
+          <label><span>Driver</span><select id="hw-ctrl">
+            ${['ili9341', 'st7789'].map((d) => `<option value="${d}"${cur.controller === d ? ' selected' : ''}>${d.toUpperCase()}</option>`).join('')}
+            ${['ili9341', 'st7789'].includes(cur.controller) ? '' : `<option value="${esc(cur.controller)}" selected>${esc(cur.controller)} (unsupported)</option>`}
+          </select></label>
+          <label><input type="checkbox" id="hw-bgr"${cur.bgr ? ' checked' : ''}> BGR colour order <small style="color:var(--mute)">(red and blue look swapped)</small></label>
+          <label><input type="checkbox" id="hw-inv"${cur.invert ? ' checked' : ''}> Invert colours <small style="color:var(--mute)">(picture looks like a negative)</small></label>
+          <label><input type="checkbox" id="hw-swap"${cur.swap ? ' checked' : ''}> RGB565 byte swap <small style="color:var(--mute)">(turn off if the picture is garbled)</small></label>
+          <label><span>Touch</span><select id="hw-touch">
+            ${[['resistive', 'Resistive (XPT2046)'], ['capacitive', 'Capacitive (not generated yet)'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${touchNow === v ? ' selected' : ''}>${l}</option>`).join('')}
+          </select></label>
         </div>
       </div>
       <div class="cfg-group">
@@ -212,25 +233,35 @@ const Hardware = (() => {
         renderPinout();
       };
     });
+    const bindDisplay = () => {
+      const ctrl = Utils.$('#hw-ctrl');
+      if (ctrl) ctrl.onchange = () => { Board.setProject({ controller: ctrl.value }); Utils.st('Display driver: ' + ctrl.value); renderConfig(); };
+      [['#hw-bgr', 'bgr'], ['#hw-inv', 'invert'], ['#hw-swap', 'swap']].forEach(([sel, key]) => {
+        const el = Utils.$(sel);
+        if (el) el.onchange = () => { Board.setProject({ [key]: el.checked ? 1 : 0 }); Utils.st('Saved display option: ' + key); };
+      });
+      const touch = Utils.$('#hw-touch');
+      if (touch) touch.onchange = () => {
+        const t = touch.value;
+        board.touch = [{ type: t, controller: t === 'resistive' ? 'XPT2046' : (t === 'capacitive' ? 'CST820' : null) }];
+        State.commit();
+        Utils.st('Touch: ' + t);
+      };
+    };
+    bindDisplay();
     const rotSelect = Utils.$('#hw-rot-select');
     if (rotSelect) rotSelect.onchange = () => {
-      if (typeof Board !== 'undefined' && Board.settings) {
-        Board.settings.override = 1;
-        Board.settings.rot = rotSelect.value;
-      }
+      if (typeof Board !== 'undefined' && Board.setProject) Board.setProject({ rot: rotSelect.value });
       const hexInput = Utils.$('#hw-rot-hex');
       if (hexInput) hexInput.value = rotSelect.value;
-      State.commit();
       Utils.st('Display orientation: ' + rotSelect.options[rotSelect.selectedIndex].text);
     };
     const rotHex = Utils.$('#hw-rot-hex');
     if (rotHex) rotHex.onchange = () => {
-      if (typeof Board !== 'undefined' && Board.settings) {
-        Board.settings.override = 1;
-        Board.settings.rot = rotHex.value;
-      }
-      State.commit();
-      Utils.st('MADCTL set to ' + rotHex.value);
+      const hex = String(rotHex.value || '').trim();
+      if (!/^0x[0-9a-fA-F]{1,2}$/.test(hex)) { Utils.st('MADCTL must look like 0x60'); rotHex.value = Board.effectiveRot(); return; }
+      if (typeof Board !== 'undefined' && Board.setProject) Board.setProject({ rot: hex });
+      Utils.st('MADCTL set to ' + hex);
     };
     const detectBtn = Utils.$('#hw-detect-board');
     if (detectBtn) detectBtn.onclick = () => {

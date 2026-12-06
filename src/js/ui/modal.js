@@ -4,8 +4,10 @@
  */
 const Modal = (() => {
   let bound = false;
+  let onCloseCb = null;
 
-  const open = ({ title = 'Dialog', body = '', foot = '' } = {}) => {
+  const open = ({ title = 'Dialog', body = '', foot = '', onClose = null } = {}) => {
+    onCloseCb = typeof onClose === 'function' ? onClose : null;
     const root = Utils.$('#modal-root');
     if (!root) return;
     const t = Utils.$('#modal-title');
@@ -26,6 +28,10 @@ const Modal = (() => {
   const close = () => {
     const root = Utils.$('#modal-root');
     if (root) root.hidden = true;
+    // Run the owner's cleanup exactly once, whichever way the dialog was closed.
+    const cb = onCloseCb;
+    onCloseCb = null;
+    if (cb) { try { cb(); } catch (error) { console.error(error); } }
   };
 
   const init = () => {

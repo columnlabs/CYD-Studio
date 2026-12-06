@@ -210,6 +210,15 @@ if (html.includes("driver 'unsupported'") || html.includes('Unsupported display 
 
 if (!html.includes('<style>')) problems.push('missing inlined stylesheet');
 
+
+// Wizard/serial safety nets (see tools/sim-test for the behavioural tests).
+for (const needle of ['bootInterruptBurst', 'resetToRaw', 'connectToRaw', 'enterRawReliable', 'isConnected']) {
+  if (!/return \{[\s\S]*?\n  \};\n\}\)\(\);/.test(html) || !html.includes(needle)) problems.push('Serial is missing ' + needle);
+}
+if (!/Serial\.resetToRaw\(/.test(html)) problems.push('board wizard must reset through Serial.resetToRaw');
+if (!/onClose: \(\) => \{ teardown\(s\); \}/.test(html)) problems.push('board wizard must clean up via Modal onClose');
+if (/const cfg = settings\.override/.test(html)) problems.push('Board.generate must read per-project S.board');
+
 if (problems.length) {
   console.error('FAILED:', problems.join('; '));
   process.exitCode = 1;

@@ -1,0 +1,18 @@
+import { boot, sleep } from './run.mjs';
+const { w, errors } = await boot();
+w.eval(`Workspaces.activate('hardware')`); await sleep(300);
+const d = w.document; const fire = (el, ev = 'change') => el.dispatchEvent(new w.Event(ev, { bubbles: true }));
+d.querySelector('[data-board-id="ESP32-2432S032"]').click(); await sleep(150);
+let el = d.querySelector('#hw-ctrl'); el.value = 'ili9341'; fire(el); await sleep(100);
+el = d.querySelector('#hw-bgr'); el.checked = true; fire(el);
+el = d.querySelector('#hw-inv'); el.checked = true; fire(el);
+el = d.querySelector('#hw-touch'); el.value = 'none'; fire(el);
+const g = w.eval('Board.generate()');
+console.log('ili9341:', /^import ili9341$/m.test(g), 'BGR=1:', /_DISPLAY_BGR = const\(1\)/.test(g), 'INVON:', /set_params\(0x21\)/.test(g), 'no touch:', !/xpt2046/.test(g));
+el = d.querySelector('#hw-rot-select'); el.value = '0xA0'; fire(el);
+console.log('rot:', /_DISPLAY_ROT = const\(0xA0\)/.test(w.eval('Board.generate()')));
+d.querySelector('[data-board-id="ESP32-2432S028R"]').click(); await sleep(100);
+const g2 = w.eval('Board.generate()');
+console.log('re-select profile resets to defaults:', /_DISPLAY_ROT = const\(0x60\)/.test(g2) && /xpt2046/.test(g2) && !/set_params\(0x21\)/.test(g2));
+console.log('errors', errors.filter(e => !/getClientRects/.test(e)));
+process.exit(0);

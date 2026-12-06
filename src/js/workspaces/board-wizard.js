@@ -1,89 +1,176 @@
 /**
- * Board Setup wizard: guided detection of a connected board.
- * Reuses Serial module for connection, raw REPL, and hard reset.
+ * Board Setup wizard: connect, probe, and walk through display configs on the real board.
+ *
+ * Session rules (these are what keep the board safe):
+ *  - One session object per run. Every async step checks it is still the live session.
+ *  - The user's main.py is parked as main.py.cydwiz so the board boots clean (no resident LVGL
+ *    display eating the heap). It is ALWAYS restored in teardown(), which runs however the dialog
+ *    closes (buttons, Esc, backdrop). A localStorage flag + a start-up check recover a crashed run.
+ *  - The display test mirrors what Board.generate() emits (same driver, pins, dims, rotation rules).
  */
 const BoardWizard = (() => {
-  let state; // { step, probe, candidates, currentIdx, variant, results, closed, renamed }
+  const FLAG = 'cyd-wizard-parked';
+  const MAIN = 'main.py';
+  const HOLD = 'main.py.cydwiz';
+  let sess = null;
 
   const esc = (v) => Utils.esc(String(v ?? ''));
-  const ROTATIONS = ['0x60', '0xA0', '0x00', '0xC0', '0x40', '0x80'];
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const alive = (s) => !!s && sess === s && !s.closed;
+  const msg = (e) => (e && (e.message || e)) || 'Unknown error';
 
-  const openModal = (title, bodyHtml, footHtml) => {
-    const body = document.createElement('div');
-    body.innerHTML = bodyHtml;
-    const foot = document.createElement('div');
-    foot.innerHTML = footHtml;
-    if (typeof Modal !== 'undefined' && Modal.open) {
-      Modal.open({ title, body, foot, onClose: () => { if (state) cleanup(); } });
-    }
+  // ---- view helpers ----------------------------------------------------------------------
+  const pre = (text) => `<details open><summary>Device output</summary><pre style="font-size:11px;max-height:220px;background:var(--panel-2);padding:8px;border-radius:6px;overflow:auto;white-space:pre-wrap">${esc(String(text).trim() || '(no output)')}</pre></details>`;
+
+  const setView = (s, { body, buttons = [] }) => {
+    if (!alive(s)) return;
+    const b = document.querySelector('#modal-body');
+    const f = document.querySelector('#modal-foot');
+    if (b) b.innerHTML = body;
+    if (!f) return;
+    f.innerHTML = '';
+    buttons.forEach(({ label, kind = 'quiet', run }) => {
+      const btn = document.createElement('button');
+      btn.className = 'tutorial-btn tutorial-btn-' + kind;
+      btn.textContent = label;
+      // Exit buttons must work even while a step is running.
+      const exits = ['Cancel', 'Close', 'Stop', 'Select manually'];
+      btn.onclick = () => { if (!alive(s)) return; if (exits.includes(label)) run(); else act(s, run); };
+      f.appendChild(btn);
+    });
   };
 
-  const closeModal = () => {
-    if (typeof Modal !== 'undefined' && Modal.close) Modal.close();
-    state = undefined;
+  const busyView = (s, text, detail = '') => setView(s, {
+    body: `<p>${text}</p><p style="color:var(--mute);font-size:12px;margin:12px 0">${detail}</p>`,
+    buttons: [{ label: 'Cancel', run: () => closeWizard() }]
+  });
+
+  /** Run a step; any thrown error becomes a visible error view instead of a dead dialog. */
+  const act = (s, fn) => {
+    if (s.running) return s.inflight; // ignore clicks while a step is already running
+    s.running = true;
+    s.inflight = Promise.resolve().then(fn)
+      .catch((error) => { if (alive(s)) failView(s, error); })
+      .finally(() => { s.running = false; });
+    return s.inflight;
   };
 
-  const cleanup = async () => {
-    if (!state) return;
-    if (state.renamed) {
-      try {
-        await Serial.rawExec("import os; os.rename('main.py.cydwiz', 'main.py')");
-      } catch { /* ignore */ }
-    }
-    try { await Serial.leaveRaw(); } catch { /* ignore */ }
-    try { await Serial.hardReset(); } catch { /* ignore */ }
-    state = undefined;
+  const failView = (s, error) => setView(s, {
+    body: `<p><b>Something went wrong:</b> ${esc(msg(error))}</p>${error && error.raw ? pre(error.raw) : ''}
+      <p style="color:var(--mute);font-size:12px">If the board was flashed with MicroPython but this keeps happening, unplug it, plug it back in, and retry.</p>`,
+    buttons: [
+      { label: 'Retry', kind: 'primary', run: () => begin(s) },
+      { label: 'Select manually', run: () => manual() },
+      { label: 'Close', run: () => closeWizard() }
+    ]
+  });
+
+  const manual = () => {
+    closeWizard();
+    if (typeof Workspaces !== 'undefined') Workspaces.activate('hardware');
   };
 
-  const body = () => document.querySelector('#modal-body');
-  const foot = () => document.querySelector('#modal-foot');
-  const setBody = (html) => { const b = body(); if (b) b.innerHTML = html; };
-  const setFoot = (html) => { const f = foot(); if (f) f.innerHTML = html; };
+  // ---- main.py parking ----------------------------------------------------------------------
+  const setFlag = (on) => { try { if (on) localStorage.setItem(FLAG, '1'); else localStorage.removeItem(FLAG); } catch { /* ignore */ } };
 
-  const checkClosed = () => state && state.closed;
+  const restoreScript = [
+    'import os',
+    'f = os.listdir()',
+    "if '" + HOLD + "' in f:",
+    "    if '" + MAIN + "' in f:",
+    "        os.remove('" + HOLD + "')",
+    '    else:',
+    "        os.rename('" + HOLD + "', '" + MAIN + "')",
+    "print('LS:', os.listdir())"
+  ].join('\n');
 
-  // --- Probe script ---
-  const buildProbeScript = () => `
-import gc, os, sys, machine
+  const holdScript = [
+    'import os',
+    'f = os.listdir()',
+    "if '" + MAIN + "' in f:",
+    "    if '" + HOLD + "' in f:",
+    "        os.remove('" + HOLD + "')",
+    "    os.rename('" + MAIN + "', '" + HOLD + "')",
+    "print('LS:', os.listdir())"
+  ].join('\n');
+
+  const listing = (out) => (String(out).match(/LS: (\[.*\])/) || [])[1] || '';
+
+  const restoreMain = async () => {
+    const out = await Serial.rawExec(restoreScript, 8000);
+    if (listing(out).includes(HOLD)) throw new Error('main.py.cydwiz could not be restored');
+    setFlag(false);
+  };
+
+  // ---- device scripts --------------------------------------------------------------------------
+  const probeScript = `import gc, os, sys
 gc.collect()
 print('UNAME:', os.uname())
-print('CHIP:', machine.chip_id() if hasattr(machine,'chip_id') else 'n/a')
 print('FREE:', gc.mem_free())
-print('LV_CONFIG:', 'lv_config' in sys.modules)
 try:
     import esp
     print('FLASH:', esp.flash_size())
-except: print('FLASH: n/a')
+except Exception:
+    print('FLASH: n/a')
 try:
     import esp32
     print('PSRAM:', esp32.idf_heap_info(esp32.HEAP_SPIRAM))
-except: print('PSRAM: n/a')
+except Exception:
+    print('PSRAM: n/a')
+try:
+    import lvgl, lcd_bus
+    print('LVGL: yes')
+except Exception as e:
+    print('LVGL: no', e)
 `;
 
-  // --- Per-variant display test script ---
-  const buildTestScript = (board, variant) => {
-    const cfg = board.display;
+  const dims = () => ({ W: State.screenW(), H: State.screenH() });
+  const landscape = () => State.screenW() > State.screenH();
+
+  /** Rotation values to cycle. ST7789 rotation is index-based (see Board.ST7789_ROT). */
+  const rotList = (driver) => {
+    if (driver === 'st7789') return ['0x60', '0xA0', '0x00', '0xC0'];
+    return landscape()
+      ? ['0x60', '0xA0', '0xE0', '0x20', '0x00', '0xC0', '0x40', '0x80']
+      : ['0x00', '0xC0', '0x40', '0x80', '0x60', '0xA0', '0xE0', '0x20'];
+  };
+
+  const startVariant = (board) => ({
+    bgr: board.display.colorOrder === 'BGR' ? 1 : 0,
+    swap: 1,
+    invert: 0,
+    rot: rotList(board.display.driver)[0]
+  });
+
+  const testScript = (board, v) => {
     const pins = BoardRegistry.studioPins(board);
-    const driver = cfg.driver;
-    const className = driver === 'st7789' ? 'ST7789' : 'ILI9341';
-    const ORDER = variant.bgr ? `${driver}.BYTE_ORDER_BGR` : `${driver}.BYTE_ORDER_RGB`;
-    const W = variant.rot === '0x60' || variant.rot === '0xA0' ? 320 : 240;
-    const H = variant.rot === '0x60' || variant.rot === '0xA0' ? 240 : 320;
-    const rotLine = driver === 'ili9341' ? `d._ORIENTATION_TABLE = (${variant.rot}, 0x0, 0x0, 0x0)` : '';
-    return `
-import gc, sys, time, machine, lcd_bus, lvgl as lv
+    const driver = board.display.driver;
+    const cls = driver === 'st7789' ? 'ST7789' : 'ILI9341';
+    const { W, H } = dims();
+    const order = v.bgr ? `${driver}.BYTE_ORDER_BGR` : `${driver}.BYTE_ORDER_RGB`;
+    const deg = driver === 'st7789' ? (Board.ST7789_ROT[v.rot] ?? 0) : 0;
+    const rotLine = driver === 'ili9341' ? `d._ORIENTATION_TABLE = (${v.rot}, 0x0, 0x0, 0x0)` : 'pass';
+    const invLine = v.invert ? 'd.set_params(0x21)' : 'pass';
+    return `import gc, sys, time, machine, lcd_bus, lvgl as lv
 import ${driver}
 gc.collect()
+def _fb(bus):
+    for n in (28800, 14400, 7200):
+        try:
+            return bus.allocate_framebuffer(n, lcd_bus.MEMORY_INTERNAL | lcd_bus.MEMORY_DMA)
+        except MemoryError:
+            gc.collect()
+    return None
 try:
     spi = machine.SPI.Bus(host=1, mosi=${pins.tft_mosi}, miso=${pins.tft_miso}, sck=${pins.tft_sck})
     bus = lcd_bus.SPIBus(spi_bus=spi, freq=24000000, dc=${pins.tft_dc}, cs=${pins.tft_cs})
-    fb = bus.allocate_framebuffer(28800, lcd_bus.MEMORY_INTERNAL | lcd_bus.MEMORY_DMA)
-    d = ${driver}.${className}(data_bus=bus, display_width=${W}, display_height=${H}, frame_buffer1=fb,
-        backlight_pin=${pins.tft_bl}, backlight_on_state=${driver}.STATE_PWM,
-        color_space=lv.COLOR_FORMAT.RGB565, color_byte_order=${ORDER}, rgb565_byte_swap=${variant.swap})
+    fb = _fb(bus)
+    print('FB:', fb is not None and len(fb))
+    d = ${driver}.${cls}(data_bus=bus, display_width=${W}, display_height=${H}, frame_buffer1=fb, backlight_pin=${pins.tft_bl}, backlight_on_state=${driver}.STATE_PWM, color_space=lv.COLOR_FORMAT.RGB565, color_byte_order=${order}, rgb565_byte_swap=${v.swap})
     d.init(1)
+    ${invLine}
     ${rotLine}
-    d.set_rotation(lv.DISPLAY_ROTATION._0)
+    d.set_rotation(lv.DISPLAY_ROTATION._${deg})
     d.set_power(True)
     d.set_backlight(100)
     scr = lv.screen_active()
@@ -92,7 +179,30 @@ try:
         lv.refr_now(None)
         t = time.ticks_ms()
         while time.ticks_diff(time.ticks_ms(), t) < 600:
-            lv.timer_handler(); time.sleep_ms(5)
+            lv.timer_handler()
+            time.sleep_ms(5)
+    def _box(i, c):
+        o = lv.obj(scr)
+        o.set_size(60, 40)
+        o.set_pos(${Math.round(W / 2) - 95} + i * 65, ${Math.round(H / 2) - 20})
+        o.set_style_bg_color(lv.color_hex(c), 0)
+        o.set_style_border_width(0, 0)
+    _box(0, 0xFF0000)
+    _box(1, 0x00FF00)
+    _box(2, 0x0000FF)
+    a = lv.label(scr)
+    a.set_text('TOP LEFT')
+    a.set_style_text_color(lv.color_hex(0x000000), 0)
+    a.align(lv.ALIGN.TOP_LEFT, 4, 4)
+    b = lv.label(scr)
+    b.set_text('BOTTOM RIGHT')
+    b.set_style_text_color(lv.color_hex(0x000000), 0)
+    b.align(lv.ALIGN.BOTTOM_RIGHT, -4, -4)
+    lv.refr_now(None)
+    t = time.ticks_ms()
+    while time.ticks_diff(time.ticks_ms(), t) < 400:
+        lv.timer_handler()
+        time.sleep_ms(5)
     print('DISPLAY_OK free', gc.mem_free())
 except Exception as e:
     sys.print_exception(e)
@@ -100,222 +210,282 @@ except Exception as e:
 `;
   };
 
-  // --- Flow steps ---
-  const start = async () => {
-    state = { step: 1, cancelled: false, probe: null, candidates: [], currentIdx: 0, variant: { bgr: false, swap: 1, rot: '0x60' }, closed: false, renamed: false };
-    openModal('Board Setup', `
-      <p>Connect your board via USB. The wizard will probe it and test display configs.</p>
-      <div id="bw-status" style="margin:12px 0;color:var(--mute);font-size:13px">Checking Web Serial support…</div>
-    `, `<button class="tutorial-btn tutorial-btn-quiet" id="bw-cancel">Cancel</button>`);
-    document.getElementById('bw-cancel').onclick = () => { state.cancelled = true; cleanup(); };
+  const touchScript = (pins) => `import gc, sys, time, machine
+import lvgl as lv
+import xpt2046
+import touch_cal_data
+try:
+    ibus = machine.SPI.Bus(host=2, mosi=32, miso=39, sck=25)
+    idev = machine.SPI.Device(spi_bus=ibus, freq=2000000, cs=${pins.touch_cs ?? 33})
+    indev = xpt2046.XPT2046(device=idev)
+    print('CALIBRATED:', indev.is_calibrated)
+    if not indev.is_calibrated:
+        indev.calibrate()
+        indev._cal.save()
+    hits = []
+    def _cb(e):
+        p = lv.point_t()
+        lv.indev_active().get_point(p)
+        hits.append((p.x, p.y))
+    scr = lv.screen_active()
+    scr.add_flag(lv.obj.FLAG.CLICKABLE)
+    scr.add_event_cb(_cb, lv.EVENT.PRESSED, None)
+    t = time.ticks_ms()
+    while time.ticks_diff(time.ticks_ms(), t) < 12000:
+        lv.timer_handler()
+        time.sleep_ms(5)
+    print('TOUCH_HITS:', len(hits), hits[:5])
+except Exception as e:
+    sys.print_exception(e)
+`;
 
+  // ---- flow --------------------------------------------------------------------------------------
+  const launch = () => {
+    if (sess && !sess.closed) return;
+    const s = { closed: false, parked: false, inflight: null, probe: '', candidates: [], idx: 0, variant: null, winner: null, uploaded: false };
+    sess = s;
+    if (typeof Modal === 'undefined') return;
+    Modal.open({
+      title: 'Board Setup',
+      body: '',
+      foot: '',
+      onClose: () => { teardown(s); }
+    });
     if (!navigator.serial) {
-      setBody(`<p><b>Chromium required.</b> Web Serial is not available in this browser. Use Chrome or Edge, or select a board manually in the Hardware tab.</p>`);
-      setFoot(`<button class="tutorial-btn tutorial-btn-primary" id="bw-manual">Select manually</button><button class="tutorial-btn tutorial-btn-quiet" id="bw-cancel">Cancel</button>`);
-      document.getElementById('bw-manual').onclick = () => { cleanup(); if (typeof Workspaces !== 'undefined') Workspaces.activate('hardware'); };
-      document.getElementById('bw-cancel').onclick = cleanup;
-      return;
-    }
-
-    // Check for leftover main.py.cydwiz
-    try {
-      const out = await Serial.rawExec("import os; print('HAS_MAIN:', 'main.py' in os.listdir()); print('HAS_PATCH:', 'main.py.cydwiz' in os.listdir())");
-      if (out.includes('HAS_MAIN: False') && out.includes('HAS_PATCH: True')) {
-        await Serial.rawExec("import os; os.rename('main.py.cydwiz', 'main.py')");
-        Utils.st('Restored main.py from main.py.cydwiz');
-      }
-    } catch { /* ignore */ }
-
-    setBody(`<p>Click Connect and select your board's serial port.</p><div id="bw-status" style="margin:12px 0;color:var(--mute);font-size:13px">Waiting…</div>`);
-    setFoot(`<button class="tutorial-btn tutorial-btn-primary" id="bw-connect">Connect</button><button class="tutorial-btn tutorial-btn-quiet" id="bw-cancel">Cancel</button>`);
-    document.getElementById('bw-cancel').onclick = () => { state.cancelled = true; cleanup(); };
-    document.getElementById('bw-connect').onclick = async () => {
-      try {
-        await Serial.connect();
-        // Clean boot: check main.py and rename if exists
-        const mainCheck = await Serial.rawExec("import os; print('MAIN:', 'main.py' in os.listdir())");
-        if (mainCheck.includes('MAIN: True')) {
-          await Serial.rawExec("import os; os.rename('main.py', 'main.py.cydwiz')");
-          state.renamed = true;
-        }
-        await Serial.hardReset();
-        await Serial.bootInterruptBurst(2500);
-        await Serial.enterRaw();
-        await probe();
-      } catch (e) {
-        setBody(`<p>Connect failed: ${esc(e?.message || e)}</p>`);
-        setFoot(`<button class="tutorial-btn tutorial-btn-primary" id="bw-retry">Retry</button><button class="tutorial-btn tutorial-btn-quiet" id="bw-cancel">Cancel</button>`);
-        document.getElementById('bw-retry').onclick = start;
-        document.getElementById('bw-cancel').onclick = cleanup;
-      }
-    };
-  };
-
-  const probe = async () => {
-    if (checkClosed()) return;
-    try {
-      const out = await Serial.rawExec(buildProbeScript());
-      state.probe = out;
-      const uname = (out.match(/UNAME: (.+)/) || [])[1] || '';
-      const chip = (out.match(/CHIP: (.+)/) || [])[1] || '';
-      const isS3 = /S3/i.test(uname) || /S3/i.test(chip);
-
-      setBody(`<p>Probe result:</p><details open><summary>Full output</summary><pre style="font-size:11px;background:var(--panel-2);padding:8px;border-radius:6px;overflow:auto">${esc(out)}</pre></details>
-        <p style="margin-top:8px">Chip family: <b>${isS3 ? 'ESP32-S3' : 'ESP32'}</b></p>`);
-
-      const reg = (typeof BoardRegistry !== 'undefined') ? BoardRegistry.all() : [];
-      let candidates = reg.filter((b) => {
-        if (b.id === 'CUSTOM') return false;
-        if (!b.display || b.display.bus !== 'SPI') return false;
-        if (b.display.driver !== 'ili9341' && b.display.driver !== 'st7789') return false;
-        if (isS3) return b.chip === 'ESP32-S3';
-        return b.chip === 'ESP32';
+      setView(s, {
+        body: '<p><b>Chromium required.</b> Web Serial is not available in this browser. Use Chrome or Edge, or select a board manually in the Hardware tab.</p>',
+        buttons: [{ label: 'Select manually', kind: 'primary', run: () => manual() }, { label: 'Close', run: () => closeWizard() }]
       });
-      candidates.sort((a, b) => a.popularity - b.popularity);
-      // Add CUSTOM last
-      const custom = BoardRegistry.byId('CUSTOM');
-      if (custom) candidates.push(custom);
-
-      state.candidates = candidates;
-      state.currentIdx = 0;
-      state.variant = { bgr: candidates[0]?.display?.invert || false, swap: 1, rot: candidates[0]?.display?.rot || '0x60' };
-
-      setFoot(`<button class="tutorial-btn tutorial-btn-primary" id="bw-next">Start display test</button><button class="tutorial-btn tutorial-btn-quiet" id="bw-cancel">Cancel</button>`);
-      document.getElementById('bw-cancel').onclick = () => { state.cancelled = true; cleanup(); };
-      document.getElementById('bw-next').onclick = () => runDisplayTest();
-    } catch (e) {
-      setBody(`<p>Probe failed: ${esc(e?.message || e)}</p><p style="color:var(--mute);font-size:12px">The board may need MicroPython flashed. Use the manual selection path.</p>`);
-      setFoot(`<button class="tutorial-btn tutorial-btn-primary" id="bw-manual">Select manually</button><button class="tutorial-btn tutorial-btn-quiet" id="bw-cancel">Cancel</button>`);
-      document.getElementById('bw-manual').onclick = () => { cleanup(); if (typeof Workspaces !== 'undefined') Workspaces.activate('hardware'); };
-      document.getElementById('bw-cancel').onclick = cleanup;
-    }
-  };
-
-  const getCurrentVariant = () => state.variant || { bgr: false, swap: 1, rot: '0x60' };
-  const nextRotation = (rot) => {
-    const i = ROTATIONS.indexOf(rot);
-    return ROTATIONS[(i + 1) % ROTATIONS.length];
-  };
-
-  const runDisplayTest = async () => {
-    if (checkClosed()) return;
-    if (state.currentIdx >= state.candidates.length) {
-      showResult(null);
       return;
     }
-    const board = state.candidates[state.currentIdx];
-    const variant = getCurrentVariant();
+    const leftover = (() => { try { return !!localStorage.getItem(FLAG); } catch { return false; } })();
+    setView(s, {
+      body: `<p>Plug the board in over USB, then press <b>Connect</b> and pick its serial port.</p>
+        <p style="color:var(--mute);font-size:12px">The wizard resets the board a few times and temporarily parks <code>main.py</code> so nothing else is using the display. It is put back when you finish or close this dialog.${leftover ? ' <b>A previous setup was interrupted; main.py will be restored first.</b>' : ''}</p>`,
+      buttons: [{ label: 'Connect', kind: 'primary', run: () => begin(s) }, { label: 'Cancel', run: () => closeWizard() }]
+    });
+  };
 
-    setBody(`<p>Testing: <b>${esc(board.name)}</b> (variant: bgr=${variant.bgr}, swap=${variant.swap}, rot=${variant.rot})</p>
-      <p style="color:var(--mute);font-size:12px">Config ${state.currentIdx + 1} of ${state.candidates.length}</p>
-      <div id="bw-status" style="margin:12px 0;color:var(--mute);font-size:13px">Running display test…</div>`);
-    setFoot(`<button class="tutorial-btn tutorial-btn-quiet" id="bw-stop">Stop</button>`);
-    document.getElementById('bw-stop').onclick = () => { state.cancelled = true; cleanup(); };
+  const closeWizard = () => { if (typeof Modal !== 'undefined') Modal.close(); else teardown(sess); };
 
-    const testScript = buildTestScript(board, variant);
+  const begin = async (s) => {
+    busyView(s, 'Connecting…', 'Pick your board in the browser\u2019s serial port prompt.');
+    await Serial.connect();
+    if (!alive(s)) return;
+    busyView(s, 'Connected. Getting the board\u2019s attention…', 'Interrupting whatever is running and entering the REPL.');
+    await Serial.connectToRaw();
+    if (!alive(s)) return;
+
+    busyView(s, 'Preparing a clean boot…', 'Parking main.py so the display is free.');
+    const out = await Serial.rawExec(restoreScript, 8000); // heals a previous crashed run
+    s.hadMain = listing(out).includes("'" + MAIN + "'");
+    if (s.hadMain) {
+      setFlag(true);
+      await Serial.rawExec(holdScript, 8000);
+      s.parked = true;
+    }
+    if (!alive(s)) return;
+    await Serial.resetToRaw();
+    if (!alive(s)) return;
+
+    busyView(s, 'Probing the board…');
+    s.probe = await Serial.rawExec(probeScript, 10000);
+    if (!alive(s)) return;
+    showProbe(s);
+  };
+
+  const showProbe = (s) => {
+    const out = s.probe;
+    const uname = (out.match(/UNAME: (.+)/) || [])[1] || '';
+    const isS3 = /S3/i.test(uname);
+    const lvgl = /LVGL: yes/.test(out);
+    const free = parseInt((out.match(/FREE: (\d+)/) || [])[1], 10) || 0;
+
+    let list = BoardRegistry.all().filter((b) => b.id !== 'CUSTOM' && b.display && b.display.bus === 'SPI' && Board.SUPPORTED.includes(b.display.driver) && b.chip === (isS3 ? 'ESP32-S3' : 'ESP32'));
+    const custom = BoardRegistry.byId('CUSTOM');
+    if (custom) list.push(custom);
+    s.candidates = list;
+    s.idx = 0;
+    s.variant = startVariant(list[0]);
+
+    setView(s, {
+      body: `<p><b>Board found.</b> Chip family: <b>${isS3 ? 'ESP32-S3' : 'ESP32'}</b>, free heap after clean boot: <b>${free ? Math.round(free / 1024) + ' KB' : 'unknown'}</b>.</p>
+        ${lvgl ? '' : '<p style="color:#f87171"><b>This firmware has no LVGL.</b> CYD Studio needs a lvgl_micropython build; flash one, then run setup again. You can still pick a board by hand.</p>'}
+        ${pre(out)}`,
+      buttons: lvgl
+        ? [{ label: 'Start display test', kind: 'primary', run: () => runTest(s) }, { label: 'Cancel', run: () => closeWizard() }]
+        : [{ label: 'Select manually', kind: 'primary', run: () => manual() }, { label: 'Close', run: () => closeWizard() }]
+    });
+  };
+
+  const uploadDriver = async (s) => {
+    if (s.uploaded || !Templates.ST7789) return;
+    busyView(s, 'Copying the ST7789 driver to the board…', 'Needed once; the firmware does not include it.');
+    await Serial.writeFile('st7789.py', Templates.ST7789);
+    if (Templates.ST7789_INIT) {
+      await Serial.writeFile('_st7789_init_type1.py', Templates.ST7789_INIT);
+      await Serial.writeFile('_st7789_init.py', Templates.ST7789_INIT);
+    }
+    s.uploaded = true;
+  };
+
+  const nextBoard = (s) => {
+    s.idx++;
+    s.variant = s.candidates[s.idx] ? startVariant(s.candidates[s.idx]) : null;
+    return runTest(s);
+  };
+
+  const runTest = async (s) => {
+    if (!alive(s)) return;
+    if (s.idx >= s.candidates.length) return showResult(s, null);
+    const board = s.candidates[s.idx];
+    const v = s.variant;
+    const label = `${esc(board.name)} \u00b7 ${esc(board.display.driver)} \u00b7 rot ${esc(v.rot)} \u00b7 ${v.bgr ? 'BGR' : 'RGB'}${v.invert ? ' \u00b7 inverted' : ''}${v.swap ? '' : ' \u00b7 no byte-swap'}`;
+    busyView(s, `Testing <b>${label}</b>`, `Config ${s.idx + 1} of ${s.candidates.length}. The board resets, then flashes red, green, blue and white.`);
+    if (board.display.driver === 'st7789') {
+      // Driver upload needs the raw REPL; we are in it from the previous step.
+      await uploadDriver(s);
+      if (!alive(s)) return;
+    }
+    await Serial.resetToRaw();
+    if (!alive(s)) return;
+    let out;
     try {
-      await Serial.hardReset();
-      await Serial.bootInterruptBurst(2500);
-      await Serial.enterRaw();
-      const out = await Serial.rawExec(testScript);
-      if (checkClosed()) return;
-      const hasMemError = out.includes('MemoryError');
-      setBody(`<p>Display test for <b>${esc(board.name)}</b> (bgr=${variant.bgr}, swap=${variant.swap}, rot=${variant.rot})</p>
-        <details open><summary>Full device output</summary><pre style="font-size:11px;background:var(--panel-2);padding:8px;border-radius:6px;overflow:auto">${esc(out)}</pre></details>
-        ${hasMemError ? `<p style="color:#f87171"><b>MemoryError</b> - free heap: see output above. Try a different config or board.</p>` : ''}`);
-      setFoot(`
-        <button class="tutorial-btn tutorial-btn-primary" id="bw-looks-good">Looks normal</button>
-        <button class="tutorial-btn tutorial-btn-secondary" id="bw-colors-wrong">Colors wrong</button>
-        <button class="tutorial-btn tutorial-btn-secondary" id="bw-mirrored">Mirrored/rotated</button>
-        <button class="tutorial-btn tutorial-btn-quiet" id="bw-garbled">Garbled</button>
-        <button class="tutorial-btn tutorial-btn-quiet" id="bw-blank">Blank</button>
-        <button class="tutorial-btn tutorial-btn-quiet" id="bw-stop">Stop</button>
-      `);
-      document.getElementById('bw-looks-good').onclick = () => { state.winner = board; state.winnerVariant = variant; showTouchStep(board); };
-      document.getElementById('bw-colors-wrong').onclick = () => { state.variant.bgr = !variant.bgr; runDisplayTest(); };
-      document.getElementById('bw-mirrored').onclick = () => { state.variant.rot = nextRotation(variant.rot); runDisplayTest(); };
-      document.getElementById('bw-garbled').onclick = () => { state.variant.swap = variant.swap === 1 ? 0 : 1; runDisplayTest(); };
-      document.getElementById('bw-blank').onclick = () => { state.currentIdx++; state.variant = { bgr: false, swap: 1, rot: '0x60' }; runDisplayTest(); };
-      document.getElementById('bw-stop').onclick = () => { state.cancelled = true; cleanup(); };
-    } catch (e) {
-      if (checkClosed()) return;
-      const out = e?.raw || e?.message || String(e);
-      const hasMemError = out.includes('MemoryError');
-      setBody(`<p>Test failed for <b>${esc(board.name)}</b>: ${esc(e?.message || e)}</p>
-        <details open><summary>Full device output</summary><pre style="font-size:11px;background:var(--panel-2);padding:8px;border-radius:6px;overflow:auto">${esc(out)}</pre></details>
-        ${hasMemError ? `<p style="color:#f87171"><b>MemoryError</b> - free heap: see output above.</p>` : ''}`);
-      setFoot(`<button class="tutorial-btn tutorial-btn-primary" id="bw-next">Try next</button><button class="tutorial-btn tutorial-btn-quiet" id="bw-stop">Stop</button>`);
-      document.getElementById('bw-next').onclick = () => { state.currentIdx++; state.variant = { bgr: false, swap: 1, rot: '0x60' }; runDisplayTest(); };
-      document.getElementById('bw-stop').onclick = () => { state.cancelled = true; cleanup(); };
+      out = await Serial.rawExec(testScript(board, v), 25000);
+    } catch (error) {
+      out = (error && error.raw) || msg(error);
     }
+    if (!alive(s)) return;
+
+    const ok = /DISPLAY_OK/.test(out);
+    if (!ok) {
+      const mem = /MemoryError/.test(out);
+      const imp = /ImportError|no module named/i.test(out);
+      const why = mem
+        ? 'The board ran out of RAM even with a small frame buffer. Check the free-heap numbers below; if free heap is under ~60 KB something else is using memory.'
+        : imp ? 'A required module is missing from the firmware (lvgl_micropython build with this display driver).'
+          : 'The test did not finish. The traceback below says where.';
+      return setView(s, {
+        body: `<p><b>Test failed</b> for ${label}.</p><p style="color:${mem ? '#f87171' : 'var(--mute)'};font-size:13px">${why}</p>${pre(out)}`,
+        buttons: [
+          { label: 'Retry', kind: 'primary', run: () => runTest(s) },
+          { label: 'Try next board', run: () => nextBoard(s) },
+          { label: 'Stop', run: () => closeWizard() }
+        ]
+      });
+    }
+
+    const cycle = (key) => { s.variant = { ...v, [key]: v[key] ? 0 : 1 }; return runTest(s); };
+    setView(s, {
+      body: `<p>${label}</p>
+        <p><b>Look at the board.</b> It should show a white screen with a <b>red, green, blue</b> row in the middle, <b>TOP LEFT</b> text in the top-left corner and <b>BOTTOM RIGHT</b> in the bottom-right, all readable (not mirrored).</p>
+        ${pre(out)}`,
+      buttons: [
+        { label: 'Looks right', kind: 'primary', run: () => { s.winner = { board, v }; return showTouch(s); } },
+        { label: 'Red/blue swapped', kind: 'secondary', run: () => cycle('bgr') },
+        { label: 'Colours inverted', kind: 'secondary', run: () => cycle('invert') },
+        { label: 'Mirrored / rotated', kind: 'secondary', run: () => { const l = rotList(board.display.driver); s.variant = { ...v, rot: l[(l.indexOf(v.rot) + 1) % l.length] }; return runTest(s); } },
+        { label: 'Garbled', run: () => cycle('swap') },
+        { label: 'Blank', run: () => nextBoard(s) },
+        { label: 'Stop', run: () => closeWizard() }
+      ]
+    });
   };
 
-  const showTouchStep = async (board) => {
-    if (checkClosed()) return;
-    const touchOptions = board.touch || [];
-    const hasRealTouch = touchOptions.some(t => t.type !== 'none');
-    if (!hasRealTouch) {
-      showResult(board);
+  const showTouch = (s) => {
+    const { board } = s.winner;
+    const kinds = [...new Set((board.touch || []).map((t) => t.type))].filter((t) => t !== 'none');
+    if (!kinds.length) { s.winner.touch = 'none'; return showResult(s, s.winner); }
+    const opts = kinds.concat('none');
+    setView(s, {
+      body: `<p>Display confirmed. What touch panel does this board have?</p>
+        <select id="bw-touch-type">${opts.map((t) => `<option value="${esc(t)}">${t === 'none' ? 'None / skip' : esc(t[0].toUpperCase() + t.slice(1))}</option>`).join('')}</select>
+        <p style="color:var(--mute);font-size:12px;margin-top:8px">Resistive (XPT2046) can be tested now. Capacitive is saved but not generated yet.</p>`,
+      buttons: [
+        { label: 'Test touch (resistive)', kind: 'secondary', run: () => { const t = document.getElementById('bw-touch-type').value; return t === 'resistive' ? runTouch(s) : saveTouch(s, t); } },
+        { label: 'Save & continue', kind: 'primary', run: () => saveTouch(s, document.getElementById('bw-touch-type').value) },
+        { label: 'Cancel', run: () => closeWizard() }
+      ]
+    });
+  };
+
+  const saveTouch = (s, type) => { s.winner.touch = type; return showResult(s, s.winner); };
+
+  const runTouch = async (s) => {
+    busyView(s, '<b>Touch test running for ~12 seconds.</b>', 'Tap the screen now. If it asks you to calibrate, tap each crosshair.');
+    let out;
+    try { out = await Serial.rawExec(touchScript(BoardRegistry.studioPins(s.winner.board)), 90000); } catch (error) { out = (error && error.raw) || msg(error); }
+    if (!alive(s)) return;
+    const hits = parseInt((out.match(/TOUCH_HITS: (\d+)/) || [])[1], 10);
+    setView(s, {
+      body: `<p>${hits > 0 ? `<b>Touch works</b>: ${hits} touch event${hits === 1 ? '' : 's'} detected.` : 'No touch events were detected.'}</p>
+        <p style="color:var(--mute);font-size:12px">This test is best-effort. A traceback below usually means the touch driver differs on your firmware.</p>${pre(out)}`,
+      buttons: [
+        { label: 'Use resistive touch', kind: 'primary', run: () => saveTouch(s, 'resistive') },
+        { label: 'Run again', kind: 'secondary', run: () => runTouch(s) },
+        { label: 'Save without touch', run: () => saveTouch(s, 'none') }
+      ]
+    });
+  };
+
+  const showResult = (s, win) => {
+    if (!win) {
+      return setView(s, {
+        body: '<p><b>No working config found.</b> Check the USB cable and that the firmware is a lvgl_micropython build. You can still pick your board by hand and adjust the pins in the Hardware tab.</p>',
+        buttons: [{ label: 'Select manually', kind: 'primary', run: () => manual() }, { label: 'Close', run: () => closeWizard() }]
+      });
+    }
+    const { board, v, touch } = win;
+    setView(s, {
+      body: `<p><b>Board detected:</b> ${esc(board.name)}</p>
+        <p>Driver ${esc(board.display.driver)} \u00b7 rotation ${esc(v.rot)} \u00b7 ${v.bgr ? 'BGR' : 'RGB'} \u00b7 ${v.invert ? 'inverted' : 'normal'} colours \u00b7 touch ${esc(touch || 'none')}</p>
+        <p style="color:var(--mute);font-size:12px">Saving applies this to the current project. When you close this dialog the board is reset back to your app.</p>`,
+      buttons: [{ label: 'Save to project', kind: 'primary', run: () => save(s, win) }, { label: 'Cancel', run: () => closeWizard() }]
+    });
+  };
+
+  const save = (s, win) => {
+    const { board, v, touch } = win;
+    const S = State.data.S;
+    if (S) {
+      if (!S.board || typeof S.board !== 'object') S.board = State.defaultBoard();
+      S.board.profile = board.id;
+      S.board.pins = BoardRegistry.studioPins(board);
+      const entry = (board.touch || []).find((t) => t.type === touch);
+      S.board.touch = entry ? [{ type: entry.type, controller: entry.controller }] : [{ type: 'none' }];
+      Board.setProject({ controller: board.display.driver, rot: v.rot, bgr: v.bgr, swap: v.swap, invert: v.invert });
+    }
+    if (typeof Status !== 'undefined') Status.setBoard(board.id);
+    Utils.st('Board saved: ' + board.name);
+    closeWizard();
+    if (typeof Workspaces !== 'undefined') Workspaces.activate('hardware');
+  };
+
+  // ---- teardown (always runs) ------------------------------------------------------------------
+  const teardown = async (s) => {
+    if (!s || s.tornDown) return;
+    s.tornDown = true;
+    s.closed = true;
+    if (sess === s) sess = null;
+    try { await Promise.race([Promise.resolve(s.inflight).catch(() => {}), sleep(15000)]); } catch { /* ignore */ }
+    try {
+      if (!Serial.isConnected()) await Serial.connect({ request: false });
+    } catch { /* board unplugged */ }
+    if (!Serial.isConnected()) {
+      if (s.parked) Utils.st('Board disconnected: reconnect it and open Board Setup once to restore main.py');
       return;
     }
-    const types = [...new Set(touchOptions.map(t => t.type))].filter(t => t !== 'none');
-    const defaultType = types[0] || 'resistive';
-    setBody(`<p>Display OK for <b>${esc(board.name)}</b>.</p>
-      <p>Select touch type:</p>
-      <select id="bw-touch-type">
-        ${types.map(t => `<option value="${t}"${t === defaultType ? ' selected' : ''}>${t.charAt(0).toUpperCase() + t.slice(1)}</option>`).join('')}
-        <option value="none">None / Skip</option>
-      </select>
-      <p style="color:var(--mute);font-size:12px;margin-top:8px">On-device touch test is not yet implemented; selection will be saved for codegen.</p>`);
-    setFoot(`<button class="tutorial-btn tutorial-btn-primary" id="bw-touch-save">Save & Continue</button><button class="tutorial-btn tutorial-btn-quiet" id="bw-cancel">Cancel</button>`);
-    document.getElementById('bw-touch-save').onclick = () => {
-      state.winnerTouch = document.getElementById('bw-touch-type').value;
-      showResult(board);
-    };
-    document.getElementById('bw-cancel').onclick = () => { state.cancelled = true; cleanup(); };
-  };
-
-  const showResult = (board) => {
-    if (!board) {
-      setBody(`<p>No working config found. Try the Custom board path or check your wiring.</p>`);
-      setFoot(`<button class="tutorial-btn tutorial-btn-primary" id="bw-manual">Select manually</button><button class="tutorial-btn tutorial-btn-quiet" id="bw-cancel">Cancel</button>`);
-      document.getElementById('bw-manual').onclick = () => { cleanup(); if (typeof Workspaces !== 'undefined') Workspaces.activate('hardware'); };
-      document.getElementById('bw-cancel').onclick = cleanup;
+    try {
+      if (s.parked) {
+        await Serial.enterRawReliable();
+        await restoreMain();
+      }
+    } catch (error) {
+      Utils.st('Could not restore main.py (' + msg(error) + '). Open Board Setup once to retry.');
       return;
     }
-    const variant = state.winnerVariant || { bgr: false, swap: 1, rot: board.display.rot || '0x60' };
-    const touchType = state.winnerTouch || board.touch[0]?.type || 'none';
-    setBody(`<p><b>Board detected:</b> ${esc(board.name)}</p>
-      <p>Driver: ${esc(board.display.driver)} | Rotation: ${esc(variant.rot)} | BGR: ${variant.bgr} | Swap: ${variant.swap} | Touch: ${esc(touchType)}</p>
-      <p style="color:var(--mute);font-size:12px;margin-top:8px">In future projects, select: ${esc(board.name)} / ${esc(board.display.driver)} / ${esc(variant.rot)} / ${esc(touchType)}</p>`);
-    setFoot(`<button class="tutorial-btn tutorial-btn-primary" id="bw-save">Save to project</button><button class="tutorial-btn tutorial-btn-quiet" id="bw-cancel">Cancel</button>`);
-    document.getElementById('bw-cancel').onclick = cleanup;
-    document.getElementById('bw-save').onclick = () => {
-      const S = State.data.S;
-      if (S && S.board) {
-        S.board.profile = board.id;
-        S.board.pins = BoardRegistry.studioPins(board);
-        S.board.controller = board.display.driver;
-        S.board.rot = variant.rot;
-        S.board.bgr = variant.bgr ? 1 : 0;
-        S.board.swap = variant.swap;
-        S.board.touch = touchType;
-        S.board.configured = true;
-        State.commit();
-      }
-      if (typeof Board !== 'undefined' && Board.settings) {
-        Board.settings.override = 0;
-        Board.settings.ctrl = board.display.driver;
-        Board.settings.rot = variant.rot;
-      }
-      if (typeof Status !== 'undefined') Status.setBoard(board.id);
-      Utils.st('Board saved: ' + board.name);
-      cleanup();
-      if (typeof Workspaces !== 'undefined') Workspaces.activate('hardware');
-    };
+    try { await Serial.hardReset(); } catch { /* user can press Run */ }
   };
-
-  const launch = () => start();
 
   return { launch };
 })();
